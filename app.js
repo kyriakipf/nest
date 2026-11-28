@@ -194,7 +194,7 @@ const currentFrom = () => payPeriod(0)?.from || monthKey(new Date()) + '-01';
 function savedInto(c, from = currentFrom(), to = todayStr(), userId = uid()) {
   const inMonth = S.sav.filter(s => s.saved_on >= from && s.saved_on <= to);
   return savingKind(c) === 'joint'
-    ? sum(inMonth.filter(isJoint)) / Math.max(1, S.members.length)   // your half of the joint deposits
+    ? sum(inMonth.filter(s => isJoint(s) && s.saved_by === userId))   // the joint deposits you added yourself
     : sum(inMonth.filter(s => s.account === 'personal' && s.saved_by === userId));
 }
 const spendOnly = list => list.filter(e => !isSavingCat(catOf(e.category_id)));
