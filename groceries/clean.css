@@ -1,0 +1,3 @@
+/* ===== without the slop: the page around the notepad is neutral; the paper keeps its colour on purpose ===== */
+:root { --bg: #F4F3F0; }
+:root[data-theme=dark] { --bg: #181614; }

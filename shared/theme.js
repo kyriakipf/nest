@@ -9,7 +9,7 @@
     root.setAttribute('data-theme', dark ? 'dark' : 'light');
     root.style.colorScheme = dark ? 'dark' : 'light';
     var m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', dark ? '#1C1815' : '#FFF8F1');
+    if (m) m.setAttribute('content', dark ? '#181614' : '#F4F3F0');
   }
   window.NEST_THEME = {
     get: pref,

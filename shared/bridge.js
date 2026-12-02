@@ -14,9 +14,12 @@
       const p = r.querySelector(P.prev), n = r.querySelector(P.next), t = P.today && r.querySelector(P.today);
       return { kind: 'picker', label: P.label(r), prev: !!p && !p.disabled, next: !!n && !n.disabled, today: !!t };
     }
+    const back = !!(CFG.back && document.querySelector(CFG.back));
     const G = CFG.seg, g = G && document.querySelector(G.root);
-    if (g) return { kind: 'seg', options: [...g.querySelectorAll(G.option)].map(o => ({ label: o.textContent.trim(), on: G.isOn(o) })) };
-    return { kind: 'none' };
+    if (g) return { kind: 'seg', back, options: [...g.querySelectorAll(G.option)].map(o => ({ label: o.textContent.trim(), on: G.isOn(o) })) };
+    const A = CFG.action, a = A && document.querySelector(A.root);
+    if (a) return { kind: 'action', back, label: A.label };
+    return { kind: 'none', back };
   }
   function post() {
     const msg = { nest: 'header', ...state() }, s = JSON.stringify(msg);
@@ -35,6 +38,8 @@
       const b = r.querySelector(d.dir === 'prev' ? CFG.picker.prev : d.dir === 'next' ? CFG.picker.next : CFG.picker.today);
       if (b && !b.disabled) b.click();
     }
+    if (d.nest === 'back' && CFG.back) { const el = document.querySelector(CFG.back); if (el) el.click(); }
+    if (d.nest === 'action' && CFG.action) { const el = document.querySelector(CFG.action.root); if (el) el.click(); }
     if (d.nest === 'seg' && CFG.seg) {
       const g = document.querySelector(CFG.seg.root); if (!g) return;
       const o = g.querySelectorAll(CFG.seg.option)[d.i]; if (o) { o.click(); setTimeout(() => { last = ''; post(); }, 60); }

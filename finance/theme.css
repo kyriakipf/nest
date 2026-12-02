@@ -14,3 +14,9 @@ input.switch:checked{background:var(--brand)!important}
 .embedded .view{padding-top:8px!important}
 .embedded .view.view-budgets{padding-top:0!important}
 .seg{background:var(--field)!important}
+/* ===== without the slop ===== */
+:root{--bg:#F4F3F0;--card2:#ECEAE6;--text:#28231F;--muted:#756E68;--line:#E5E2DD;--r:14px;--sh:0 1px 3px rgba(30,25,20,.08)}
+:root[data-theme=dark]{--bg:#181614;--card:#23201D;--card2:#2C2926;--line:#34302C;--sh:0 1px 3px rgba(0,0,0,.4)}
+.statline{font-size:17px;line-height:1.45;font-weight:600;margin:0}
+.statline b{font-weight:800}
+.statline .neg{color:var(--bad)}.statline .pos{color:var(--ok)}

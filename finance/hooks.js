@@ -16,4 +16,14 @@ window.__nestFinance.summary = () => {
     return { left, daysLeft: Rg.daysLeft, cats, bills };
   } catch (e) { console.error(e); return null; } finally { S.period = keep.period; S.month = keep.month; }
 };
+// Stats: one plain sentence instead of three big numbers at the top
+if (typeof viewStats === 'function' && typeof statsRanges === 'function') {
+  const statsBase = viewStats;
+  viewStats = function () {
+    const html = statsBase(), R = statsRanges();
+    const spent = sum(spendOnly(rangeExp(R.cur))), prevSpent = sum(spendOnly(rangeExp(R.prev))), diff = spent - prevSpent;
+    const line = `<div class="card"><p class="statline">You've spent <b>${eur0(spent)}</b> since ${esc(R.cur.label.split(' – ')[0])}, about <b>${eur0(spent / R.days)}</b> a day.${prevSpent ? ` That's <b class="${diff > 0 ? 'neg' : 'pos'}">${eur0(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'}</b> than ${R.prevWord}.` : ''}</p></div>`;
+    return html.replace(/<div class="card"><div class="grid3" style="margin-top:0">[\s\S]*?<\/div><\/div>/, line);
+  };
+}
 if (S.household) render();

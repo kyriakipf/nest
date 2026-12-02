@@ -1,0 +1,12 @@
+/* ===== without the slop ===== */
+:root { --bg: #F4F3F0; --ink: #28231F; --muted: #756E68; --line: #E5E2DD; --soft: #ECEAE6; --sh: 0 1px 3px rgba(30,25,20,.08); }
+:root[data-theme=dark] { --bg: #181614; --card: #23201D; --line: #34302C; --soft: #2C2926; }
+.pass::before { display: none; }
+.pass { border-radius: 14px; }
+.day, .card, .stop { border-radius: 14px; }
+#sheet { border-radius: 18px 18px 0 0; }
+.lbl { text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--ink); }
+/* empty states: a line of text with the icon inline, not an icon tile over a heading */
+.empty { flex-direction: row; flex-wrap: wrap; justify-content: center; text-align: center; gap: 6px; padding: 28px 16px; }
+.em-ic { width: auto; height: auto; background: none; transform: none; font-size: 20px; margin: 0; color: var(--trv-d); }
+.empty span { flex-basis: 100%; }
