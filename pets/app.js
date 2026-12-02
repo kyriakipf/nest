@@ -921,7 +921,7 @@ function medCalUrl(m, time) {
   const en = `${start.replaceAll('-', '')}T${pad(Math.min(23, Math.floor(endMin / 60)))}${pad(endMin >= 24 * 60 ? 59 : endMin % 60)}00`;
   const rule = `RRULE:FREQ=DAILY${m.end_date ? `;UNTIL=${m.end_date.replaceAll('-', '')}T235959Z` : ''}`;
   const details = `${m.name}${m.dose ? ` – ${m.dose}` : ''} for ${c?.name}${m.notes ? '\n' + m.notes : ''}\nTick it off in Cat Tracker when given.`;
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`${c?.name} – ${m.name}`)}&dates=${st}/${en}&ctz=Europe/Athens&recur=${encodeURIComponent(rule)}&details=${encodeURIComponent(details)}`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`💊 ${c?.name} – ${m.name}`)}&dates=${st}/${en}&ctz=Europe/Athens&recur=${encodeURIComponent(rule)}&details=${encodeURIComponent(details)}`;
 }
 function medCalSheet(medId, justSaved) {
   const m = byId(S.meds, medId); if (!m) return;
@@ -974,7 +974,7 @@ function healthCalGroup(rs) {
   const day = appt ? r.on_date : r.next_due;
   if (!day) return null;
   const names = rs.length === S.cats.length && rs.length > 1 ? 'All cats' : rs.map(x => cat(x.cat_id)?.name).join(' & ');
-  const title = appt ? `${names} – vet: ${r.title}` : `${names} – ${r.title} due`;
+  const title = appt ? `🐱 ${names} – vet: ${r.title}` : `🐱 ${names} – ${r.title} due`;
   const rep = appt ? 0 : repeatOf(r);
   let u = calUrl(title, day, `${HKIND[r.kind].one} for ${names}${rep ? ` (${repeatText(rep)})` : ''}${r.notes ? '\n' + r.notes : ''}\n(from Cat Tracker)`);
   if (appt && r.appt_time && /^\d{2}:\d{2}$/.test(r.appt_time)) {
