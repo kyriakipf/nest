@@ -17,7 +17,7 @@ const euro = n => new Intl.NumberFormat('el-GR', { style: 'currency', currency: 
 const APPS = [
   { k: 'finance', name: 'Finance', icon: 'wallet', c: 'var(--fin)', tint: 'var(--fin-t)', src: 'finance/index.html' },
   { k: 'pets', name: 'Pets', icon: 'paw', c: 'var(--pet)', tint: 'var(--pet-t)', src: 'pets/index.html' },
-  { k: 'groceries', name: 'Groceries', icon: 'cart', soon: true },
+  { k: 'groceries', name: 'Groceries', icon: 'cart', c: 'var(--gro)', tint: 'var(--gro-t)', src: 'groceries/index.html' },
   { k: 'travel', name: 'Travel', icon: 'plane', soon: true },
 ];
 const app = k => APPS.find(a => a.k === k);
@@ -79,6 +79,12 @@ function financeInfo() {
   sum.bills.forEach(b => items.push({ app: 'finance', icon: 'receipt', t: `${b.name} bill to log`, s: b.max ? `Usually ${euro(b.min)}–${euro(b.max)}` : 'Waiting for the amount' }));
   return { items, rest: sum.left, glance: `<b>${euro(sum.left)}</b> left · ${sum.daysLeft} day${sum.daysLeft === 1 ? '' : 's'} to go` };
 }
+function groceriesInfo() {
+  const w = appState('groceries'), G = w && w.__groc;
+  if (!G || !G.S.loaded) return { items: [], glance: 'Waking up…' };
+  const open = G.S.items.filter(i => !i.done).length;
+  return { items: [], open, glance: open ? `<b>${open} thing${open > 1 ? 's' : ''}</b> to get` : G.S.items.length ? '<b>All crossed off</b>' : 'The list is empty' };
+}
 
 /* ---------- the bird's little remarks ---------- */
 const GENERAL = ['Tweet!', 'Chirp chirp', 'Everything’s cosy in here', 'Home sweet nest', 'I’d make you tea if I had hands',
@@ -136,7 +142,7 @@ function drawHome() {
   $('#feed').innerHTML = items.length ? items.map(i => { const a = app(i.app); return `<button class="trow ${i.urgent ? 'urgent' : ''}" data-open="${i.app}">
       <span class="dot" style="background:${a.tint};color:${a.c}">${ic(i.icon)}</span><span><div class="t">${esc(i.t)}</div><div class="s">${a.name} · ${esc(i.s)}</div></span><span class="go">${ic('chev-right')}</span></button>`; }).join('')
     : `<div class="calm"><span class="dot">${ic('leaf')}</span>Nothing needs you right now. Put the kettle on.</div>`;
-  const gl = { pets: p.glance, finance: f.glance };
+  const gl = { pets: p.glance, finance: f.glance, groceries: groceriesInfo().glance };
   $('#grid').innerHTML = APPS.map(a => a.soon
     ? `<div class="tile soon"><span class="blob">${ic(a.icon)}</span><span class="name">${a.name}</span><span class="egg">Hatching soon</span></div>`
     : `<button class="tile" style="--c:${a.c}" data-open="${a.k}"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span>
