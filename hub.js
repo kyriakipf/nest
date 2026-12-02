@@ -82,8 +82,10 @@ function financeInfo() {
 function groceriesInfo() {
   const w = appState('groceries'), G = w && w.__groc;
   if (!G || !G.S.loaded) return { items: [], glance: 'Waking up…' };
-  const open = G.S.items.filter(i => !i.done).length;
-  return { items: [], open, glance: open ? `<b>${open} thing${open > 1 ? 's' : ''}</b> to get` : G.S.items.length ? '<b>All crossed off</b>' : 'The list is empty' };
+  const todo = G.S.items.filter(i => !i.done), open = todo.length;
+  const names = todo.slice(0, 3).map(i => i.name).join(', ') + (open > 3 ? ` +${open - 3} more` : '');
+  const items = open ? [{ app: 'groceries', icon: 'cart', t: `${open} thing${open > 1 ? 's' : ''} on the shopping list`, s: names }] : [];
+  return { items, open, glance: open ? `<b>${open} thing${open > 1 ? 's' : ''}</b> to get` : G.S.items.length ? '<b>All crossed off</b>' : 'The list is empty' };
 }
 
 /* ---------- the bird's little remarks ---------- */
@@ -134,15 +136,19 @@ function drawHome() {
   if (!user) return;
   const h = new Date().getHours();
   $('#greet').textContent = h < 5 ? 'Still up?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  const p = petsInfo(), f = financeInfo();
-  const all = [...p.items, ...f.items], items = [...all].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0)).slice(0, 5);
+  const p = petsInfo(), f = financeInfo(), g = groceriesInfo();
+  const all = [...p.items, ...f.items, ...g.items], byUrgency = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0);
+  // up to 5 rows, but every app with something to say gets at least one of them
+  const sorted = [...all].sort(byUrgency);
+  const seen = new Map(); sorted.forEach(i => { if (!seen.has(i.app)) seen.set(i.app, i); });
+  const items = [...seen.values(), ...sorted.filter(i => ![...seen.values()].includes(i))].slice(0, 5).sort(byUrgency);
   const n = all.filter(i => i.urgent).length;
   $('#date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' +
     (n === 0 ? 'all quiet in the nest' : n === 1 ? 'one thing needs you' : `${n} things need you`);
   $('#feed').innerHTML = items.length ? items.map(i => { const a = app(i.app); return `<button class="trow ${i.urgent ? 'urgent' : ''}" data-open="${i.app}">
       <span class="dot" style="background:${a.tint};color:${a.c}">${ic(i.icon)}</span><span><div class="t">${esc(i.t)}</div><div class="s">${a.name} · ${esc(i.s)}</div></span><span class="go">${ic('chev-right')}</span></button>`; }).join('')
     : `<div class="calm"><span class="dot">${ic('leaf')}</span>Nothing needs you right now. Put the kettle on.</div>`;
-  const gl = { pets: p.glance, finance: f.glance, groceries: groceriesInfo().glance };
+  const gl = { pets: p.glance, finance: f.glance, groceries: g.glance };
   $('#grid').innerHTML = APPS.map(a => a.soon
     ? `<div class="tile soon"><span class="blob">${ic(a.icon)}</span><span class="name">${a.name}</span><span class="egg">Hatching soon</span></div>`
     : `<button class="tile" style="--c:${a.c}" data-open="${a.k}"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span>
