@@ -25,34 +25,35 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 
 .head { display: flex; align-items: baseline; gap: 10px; height: calc(var(--line) * 2); padding: 14px 16px 0 76px; position: relative; z-index: 1;
   border-bottom: 2px solid var(--rule); }
-.head h1 { margin: 0; font-family: Caveat, cursive; font-weight: 700; font-size: 38px; line-height: 1; color: var(--ink); transform: rotate(-1.5deg); }
-.head .count { margin-left: auto; font-family: Caveat, cursive; font-size: 22px; color: var(--pencil); }
+.head h1 { margin: 0; font-family: Mynerve, cursive; font-weight: 400; font-size: 31px; line-height: 1; color: var(--ink); transform: rotate(-1.5deg); }
+.head .count { margin-left: auto; white-space: nowrap; font-family: Mynerve, cursive; font-size: 18px; color: var(--pencil); }
 
 .lines { list-style: none; margin: 0; padding: 0; }
 .lines li { display: flex; align-items: flex-end; min-height: var(--line); padding: 0 14px 4px 0; border-bottom: 1px solid var(--rule); }
-.qty { width: 62px; flex: none; text-align: right; padding-right: 7px; white-space: nowrap; font-family: Caveat, cursive; font-weight: 700; font-size: 22px; color: #C0504D; line-height: 1; transform: rotate(-3deg); }
+.qty { width: 62px; flex: none; text-align: right; padding-right: 7px; white-space: nowrap; font-family: Mynerve, cursive; font-weight: 400; font-size: 18px; color: #C0504D; line-height: 1; transform: rotate(-3deg); }
 :root[data-theme=dark] .qty { color: #F08A7E; }
-.txt { flex: 1; min-width: 0; padding-left: 12px; font-family: Caveat, cursive; font-weight: 500; font-size: 29px; line-height: 1; color: var(--ink); }
+.txt { flex: 1; min-width: 0; padding-left: 12px; font-family: Mynerve, cursive; font-weight: 400; font-size: 24px; line-height: 1.05; color: var(--ink); }
 .item { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .item .w { position: relative; display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 0 3px; }
 .item:nth-child(3n+1) .w { transform: rotate(-.6deg); }
 .item:nth-child(3n+2) .w { transform: rotate(.4deg) translateX(1px); }
 .item.done .w, .item.done .qty { opacity: .55; }
 .scr { position: absolute; left: -4px; right: -4px; top: 50%; height: 22px; width: calc(100% + 8px); transform: translateY(-48%); overflow: visible; pointer-events: none; }
-.scr path { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; }
-.item.done .scr path { stroke-dashoffset: 0; }
-.item.anim .scr path { transition: stroke-dashoffset .45s ease-out; }
+.scr { clip-path: inset(-20% 102% -20% -2%); }
+.scr path { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.item.done .scr { clip-path: inset(-20% -2% -20% -2%); }
+.item.anim .scr { transition: clip-path .45s ease-out; }
 .item:active .w { transform: scale(.98); }
 .item.rubbed { animation: rub .38s ease-in forwards; }
 @keyframes rub { 40% { filter: blur(.5px); } 100% { opacity: 0; filter: blur(3px); transform: translateX(8px); } }
 
 .add form { flex: 1; margin: 0; padding-left: 12px; }
-.add input { width: 100%; border: 0; outline: none; background: transparent; padding: 0 3px; font-family: Caveat, cursive; font-size: 29px; line-height: 1; color: var(--ink); caret-color: var(--ink); }
+.add input { width: 100%; border: 0; outline: none; background: transparent; padding: 0 3px; font-family: Mynerve, cursive; font-size: 24px; line-height: 1.05; color: var(--ink); caret-color: var(--ink); }
 .add input::placeholder { color: var(--pencil); opacity: .55; }
-.hint { margin: 10px 16px 0 76px; font-family: Caveat, cursive; font-size: 19px; color: var(--pencil); opacity: .8; }
+.hint { margin: 10px 16px 0 76px; font-family: Mynerve, cursive; font-size: 16px; color: var(--pencil); opacity: .8; }
 
 .actions { display: flex; justify-content: center; gap: 22px; margin-top: 18px; }
-.pen { font-family: Caveat, cursive; font-weight: 700; font-size: 23px; color: var(--pencil); padding: 6px 4px; border-bottom: 2px dashed currentColor; }
+.pen { font-family: Mynerve, cursive; font-weight: 400; font-size: 19px; color: var(--pencil); padding: 6px 4px; border-bottom: 2px dashed currentColor; }
 .pen.tear { color: #C0504D; }
 :root[data-theme=dark] .pen.tear { color: #F08A7E; }
 
@@ -79,11 +80,11 @@ html.tearing, html.tearing body { overflow: hidden; }
 #pop .note { position: relative; width: min(340px, 100%); background: #FFF3B0; color: #3B302C; border-radius: 3px; padding: 18px 18px 16px; transform: rotate(-1.2deg);
   box-shadow: 0 12px 30px rgba(0, 0, 0, .25); animation: pop .22s ease-out; }
 :root[data-theme=dark] #pop .note { background: #4A4224; color: #F3EAE2; }
-#pop h2 { margin: 0 0 10px; font-family: Caveat, cursive; font-size: 30px; line-height: 1; }
+#pop h2 { margin: 0 0 10px; font-family: Mynerve, cursive; font-weight: 400; font-size: 25px; line-height: 1; }
 #pop p { margin: 0 0 14px; font-weight: 700; font-size: 15px; opacity: .8; }
 #pop label { display: block; font-size: 13px; font-weight: 800; opacity: .7; margin-bottom: 10px; }
 #pop input { display: block; width: 100%; margin-top: 4px; border: 0; border-bottom: 2px solid rgba(59, 48, 44, .25); background: transparent; outline: none; padding: 2px 2px 4px;
-  font-family: Caveat, cursive; font-size: 27px; color: inherit; }
+  font-family: Mynerve, cursive; font-size: 22px; color: inherit; }
 :root[data-theme=dark] #pop input { border-bottom-color: rgba(243, 234, 226, .25); }
 #pop .step { display: flex; align-items: flex-end; gap: 10px; }
 #pop .step input { text-align: center; }

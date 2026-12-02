@@ -8,11 +8,11 @@ const S = { user: null, hid: null, items: [], loaded: false, editing: null };
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/* "milk x2", "flour x500g", "x1.5kg chicken", "water x6l", "2 milk", "500g flour", "bread" → { name, qty } */
+/* "milk x2" (or χ2 on a Greek keyboard), "flour x500g", "x1.5kg chicken", "water x6l", "2 milk", "500g flour", "bread" → { name, qty } */
 const UNIT = '(?:kg|g|gr|l|lt|ml)';
 function parse(text) {
   let t = text.trim().replace(/\s+/g, ' '), qty = '', m;
-  if ((m = t.match(new RegExp(`(?:^|\\s)[x×]\\s?(\\d+(?:[.,]\\d+)?)\\s?(${UNIT})?(?=\\s|$)`, 'i')))) {
+  if ((m = t.match(new RegExp(`(?:^|\\s)[x×χΧ]\\s?(\\d+(?:[.,]\\d+)?)\\s?(${UNIT})?(?=\\s|$)`, 'i')))) {
     qty = m[1] + (m[2] || '').toLowerCase(); t = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).trim();
   } else if ((m = t.match(new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s?(${UNIT}|pcs|pack|packs)?\\s+(.+)$`, 'i')))) {
     qty = m[1] + (m[2] || '').toLowerCase(); t = m[3];
@@ -21,15 +21,39 @@ function parse(text) {
   return { name: t.charAt(0).toUpperCase() + t.slice(1), qty };
 }
 
-/* a hand-drawn zig-zag, a little different every time */
-function scribble(seed) {
-  let s = seed; const r = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
-  let d = `M -2 ${11 + r() * 3}`;
-  for (let x = 4; x <= 102; x += 5 + r() * 3) d += ` L ${x.toFixed(1)} ${(x / 5 | 0) % 2 ? 3 + r() * 4 : 13 + r() * 5}`;
-  d += ` M -1 ${9 + r() * 2} Q 50 ${6 + r() * 6} 101 ${8 + r() * 3}`;
-  return `<svg class="scr" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" pathLength="1"/></svg>`;
+/* hand-drawn scribbles: the word decides the style, and longer words get more strokes */
+const hash = s => [...String(s).toLowerCase()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 233280, 7);
+function scribble(word) {
+  let s = hash(word); const r = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+  const n = Math.max(3, Math.round(String(word).length * .9)), w = 100 / n, f = v => v.toFixed(1);
+  let d = '';
+  switch (hash(word) % 5) {
+    case 0: // zig-zag back and forth
+      d = `M -2 ${f(11 + r() * 3)}`;
+      for (let i = 0; i <= n * 2; i++) d += ` L ${f(-2 + i * w / 2 + r() * 2)} ${f(i % 2 ? 2 + r() * 5 : 13 + r() * 5)}`;
+      break;
+    case 1: // loopy, like a row of cursive e's
+      d = `M -2 ${f(12 + r() * 2)}`;
+      for (let i = 0; i < n; i++) { const x = i * w; d += ` C ${f(x + w * .9)} ${f(12 + r() * 3)} ${f(x + w * 1.1)} ${f(2 + r() * 3)} ${f(x + w * .55)} ${f(3 + r() * 2)} S ${f(x + w * .2)} ${f(14 + r() * 3)} ${f(x + w)} ${f(12 + r() * 3)}`; }
+      break;
+    case 2: // two quick strokes, one slightly wavy
+      d = `M -3 ${f(8 + r() * 2)} Q 50 ${f(5 + r() * 4)} 103 ${f(8 + r() * 3)} M -2 ${f(13 + r() * 2)} Q 30 ${f(15 + r() * 3)} 55 ${f(12 + r() * 2)} T 102 ${f(11 + r() * 3)}`;
+      break;
+    case 3: // tight wavy squiggle
+      d = `M -2 ${f(10 + r() * 2)}`;
+      for (let i = 0; i < n * 2; i++) d += ` Q ${f(i * w / 2 + w / 4)} ${f(i % 2 ? 17 + r() * 3 : 3 - r() * 3)} ${f((i + 1) * w / 2)} ${f(9 + r() * 3)}`;
+      break;
+    default: // one confident line, then a hurried zig-zag back over it
+      d = `M -3 ${f(12 + r() * 2)} L 103 ${f(7 + r() * 3)} L ${f(94 - r() * 4)} ${f(12 + r() * 3)}`;
+      for (let x = 92; x > 0; x -= w * 1.4) d += ` L ${f(x - w * .7)} ${f(4 + r() * 4)} L ${f(x - w * 1.4)} ${f(13 + r() * 4)}`;
+  }
+  return `<svg class="scr" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>`;
 }
-const seedOf = id => [...String(id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 233280, 7);
+
+const itemHtml = i => `<li class="item ${i.done ? 'done' : ''}" data-id="${esc(i.id)}">
+    <span class="qty">${esc(i.qty || '')}</span>
+    <span class="txt"><span class="w">${esc(i.name)}${scribble(i.name)}</span></span>
+  </li>`;
 
 function render() {
   const open = S.items.filter(i => !i.done).length, done = S.items.length - open;
@@ -39,11 +63,8 @@ function render() {
       <div class="sheet" id="sheet">
         <div class="head"><h1>Shopping list</h1><span class="count">${S.items.length ? (open ? `${open} to get` : 'all done!') : ''}</span></div>
         <ul class="lines" id="lines">
-          ${S.items.map(i => `<li class="item ${i.done ? 'done' : ''}" data-id="${esc(i.id)}">
-              <span class="qty">${esc(i.qty || '')}</span>
-              <span class="txt"><span class="w">${esc(i.name)}${scribble(seedOf(i.id))}</span></span>
-            </li>`).join('')}
-          <li class="add"><span class="qty"></span><form id="add"><input id="new" autocomplete="off" enterkeyhint="done" placeholder="${S.items.length ? 'add more…' : 'what do we need?'}" maxlength="60"></form></li>
+          ${S.items.map(itemHtml).join('')}
+          <li class="add"><span class="qty"></span><form id="add"><input id="new" autocomplete="off" enterkeyhint="next" placeholder="${S.items.length ? 'add more…' : 'what do we need?'}" maxlength="60"></form></li>
           ${'<li class="blank"></li>'.repeat(S.items.length ? 3 : 7)}
         </ul>
         <p class="hint">${S.items.length ? 'Tap to cross off · hold to change' : 'Tip: add amounts like “milk x2” or “flour x500g”'}</p>
@@ -65,11 +86,16 @@ async function load() {
 async function add(text) {
   const p = parse(text); if (!p.name) return;
   const tmp = { id: 'tmp' + Date.now(), household_id: S.hid, name: p.name, qty: p.qty, done: false, created_at: new Date().toISOString() };
-  S.items.push(tmp); S.focus = true; render();
+  const first = !S.items.length; S.items.push(tmp);
+  if (first) { S.focus = true; render(); }
+  else { // write it on the next line and keep the pen (and keyboard) where it is
+    $('.add').insertAdjacentHTML('beforebegin', itemHtml(tmp)); $('#new').value = '';
+    const open = S.items.filter(i => !i.done).length; $('.count').textContent = open ? `${open} to get` : 'all done!';
+  }
   const { data, error } = await sb.from(T).insert({ household_id: S.hid, name: p.name, qty: p.qty || null, done: false, by_user: S.user.id }).select().single();
   if (error) { toast('Could not save'); S.items = S.items.filter(i => i !== tmp); render(); return; }
-  Object.assign(tmp, data);
-  const li = document.querySelector(`[data-id="${tmp.id}"]`); if (!li) render();
+  const li = document.querySelector(`[data-id="${tmp.id}"]`);
+  Object.assign(tmp, data); if (li) li.dataset.id = tmp.id;
 }
 async function toggle(id) {
   const it = S.items.find(i => i.id === id); if (!it) return;
