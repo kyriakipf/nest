@@ -1,58 +1,57 @@
-# 🏡 Nest — our money
+# 🐦 Nest: our home, in one app
 
-Shared expense tracker, monthly budgets, stats, house-savings log and a savings / home-loan calculator.
-Plain HTML + JavaScript + Supabase. Installable as an app (PWA). Free to host on GitHub Pages.
+A small household hub for two humans and three cats. The home screen shows what needs attention today, and the apps live inside it.
 
-## Setup (about 15 minutes)
-
-### 1. Supabase (database + logins)
-1. Go to supabase.com → **New project** (your 2nd free project). Pick region **Frankfurt (eu-central-1)**.
-2. Open **SQL Editor → New query**, paste the whole of `schema.sql`, press **Run**.
-3. Open **Project Settings → API** and copy:
-   - **Project URL**
-   - **anon / publishable key** (NOT the `service_role` / secret key)
-4. Paste both into `config.js`.
-
-### 2. GitHub Pages (hosting)
-1. Create a new **public** repo, e.g. `nest`.
-2. **Add file → Upload files** and upload everything, keeping the `icons` folder.
-3. **Settings → Pages → Source: Deploy from a branch → main / (root) → Save**.
-4. After ~1 minute your app is at `https://YOUR-USERNAME.github.io/nest/`.
-
-### 3. Tell Supabase where the app lives
-Supabase → **Authentication → URL Configuration**:
-- **Site URL**: `https://YOUR-USERNAME.github.io/nest/`
-- **Redirect URLs**: add the same URL.
-
-This makes the email confirmation link open your app.
-
-### 4. Start using it
-1. Open the link → **Create account** → confirm your email → sign in.
-2. **Create a household** → go to **More** and copy the **invite code**.
-3. Your boyfriend creates his own account with his email → **Join your partner** → enters the code.
-4. **Lock it:** Supabase → **Authentication → Sign In / Providers** → turn off **Allow new users to sign up**. Now only your two accounts can ever log in.
-5. Both: in **More**, add your take-home pay. Set the savings goal and date.
-6. In **Savings**, add a deposit for the money you already have (e.g. the €51k gift once it arrives).
-
-### 5. Install on your phones
-- **iPhone (Safari):** Share → **Add to Home Screen**
-- **Android (Chrome):** ⋮ menu → **Install app**
-
-## What's inside
-| Tab | What it does |
+| App | What it does |
 |---|---|
-| 🏠 Home | What you spent vs your budget, per day, days left · folders: Budgets (with warnings) / Expenses |
-| ➕ | Add an expense in a few taps (amount, category, note, who paid) |
-| 📊 Stats | Your last 6 months, changes vs last month, you and your partner, your biggest expenses |
-| 🐷 Savings | Just me / Together switch · progress to goal · folders: Calculator / Who saved / History |
-| ⚙️ More | Folders: Budgets (an amount for each of you per category) / You / Household |
+| **Finance** (`finance/`) | Shared expenses, a monthly budget for each of us per category, stats, bills, savings and a home-loan calculator |
+| **Pets** (`pets/`) | Meals per cat (4 a day), quick one-tap logs (coughs, sneezes, puke, litter, weird behaviour), weight, medication, vaccines, antiparasitics and vet visits, with reminders for the family Google Calendar |
+| **Groceries** (`groceries/`) | One shared shopping list that looks like a paper notepad: write it down, tap to scribble it out, tear off the page when you're done |
+| **Travel** | Hatching soon |
 
-Each of you logs in with your own email. You share the same categories, but each of you sets your **own monthly budget per category** (same or different amounts). Home and Stats show what *you* paid against *your* budgets. Savings are shared. Changes sync live between both phones.
+Plain HTML + JavaScript + Supabase. Installable on Android and iPhone (PWA). Hosted free on GitHub Pages at **https://kyriakipf.github.io/nest/**.
 
-## Updating the app later
-Edit the files on GitHub, then change `nest-v1` → `nest-v2` in `sw.js` so phones pick up the new version.
+## Using it
+- **Home screen:** "Today around the house" lists what needs you (meals due, medication, overdue treatments, budgets running out, what's on the shopping list). Tap a row to jump into that app.
+- **Moving around:** inside an app, the bird button goes back home and the app name ▾ switches apps. Tap ☆ on a tile to pin an app so it shows first.
+- **Settings (⚙️ on the home screen):** light / dark / auto appearance, check for updates, sign out.
+- **Groceries tips:** add amounts with `x`, for example `milk x2`, `flour x500g`, `water x6l` (or `χ2` on a Greek keyboard). Tap an item to cross it off, hold it to change or erase it.
+- **Demo account:** signing in as `demo@nest.app` shows made-up sample data that lives only on that phone and resets every day. Real data is never touched.
+
+## How the code fits together
+- `index.html`, `hub.js`, `hub.css`: sign-in, the home screen, the app switcher and settings.
+- `finance/`, `pets/`, `groceries/`: the apps. They open inside the hub and share its sign-in.
+- `shared/`
+  - `config.js`: the Supabase address and public key
+  - `theme.js`: light / dark mode, shared by every app
+  - `bridge.js`: lets each app show its page title and date picker in the hub's top bar
+  - `load.js`: loads each app's files with the current version so phones never use an old copy
+  - `demo.js`: the demo account's sample data
+  - `icons.js`: the small icons
+- `sw.js`, `manifest.json`, `icons/`: what makes it installable as an app.
+- `version.txt`: the app version (see below).
+
+## Database
+One Supabase project (`nest`). Everything belongs to a household, and only members of that household can read or change it.
+
+| Area | Tables |
+|---|---|
+| Finance | `households`, `members`, `categories`, `budgets`, `expenses`, `savings`, `recurring`, `paydays` |
+| Pets | `pets_cats`, `pets_diets`, `pets_meals`, `pets_counters`, `pets_events`, `pets_meds`, `pets_health` |
+| Groceries | `groceries_items` |
+
+Keep new sign-ups turned off (Supabase → **Authentication → Sign In / Providers** → **Allow new users to sign up** off), so only our accounts and the demo account can log in. New accounts, like the demo one, are added by hand under **Authentication → Users**.
+
+## Updating the app
+1. Change the files.
+2. Put a newer version in `version.txt`, for example `2026-12-02.4` → `2026-12-02.5`.
+3. Open phones show **"A new version is ready"**. Tap **Update**.
+
+## Installing on a phone
+- **Android (Chrome):** open the link → ⋮ menu → **Install app**. If it says it can't be installed, remove the old Nest from the home screen first.
+- **iPhone (Safari):** Share → **Add to Home Screen**.
 
 ## Notes
-- The repo is public, so anyone can see the code, but **not your data**: the database rules only let the two of you read it.
-- Supabase free projects pause after about a week with no use; opening the app regularly keeps it awake.
+- The repo is public, so anyone can see the code but **not the data**: the database rules only let household members read it. The key in `shared/config.js` is the public one and is meant to be there; never put the secret key in this repo.
+- Supabase free projects pause after about a week with no use. Opening the app regularly keeps it awake.
 - You need internet to load and save data.
