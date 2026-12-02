@@ -18,9 +18,11 @@ const APPS = [
   { k: 'finance', name: 'Finance', icon: 'wallet', c: 'var(--fin)', tint: 'var(--fin-t)', src: 'finance/index.html' },
   { k: 'pets', name: 'Pets', icon: 'paw', c: 'var(--pet)', tint: 'var(--pet-t)', src: 'pets/index.html' },
   { k: 'groceries', name: 'Groceries', icon: 'cart', c: 'var(--gro)', tint: 'var(--gro-t)', src: 'groceries/index.html' },
-  { k: 'travel', name: 'Travel', icon: 'plane', soon: true },
+  // Travel is still being built: only these accounts see it, everyone else sees "Hatching soon"
+  { k: 'travel', name: 'Travel', icon: 'plane', c: 'var(--trv)', tint: 'var(--trv-t)', src: 'travel/index.html', beta: ['kyriaki.pf@gmail.com'] },
 ];
 const app = k => APPS.find(a => a.k === k);
+const isSoon = a => !!a.soon || (!!a.beta && !a.beta.includes(((user && user.email) || '').toLowerCase()));
 let favs; try { favs = JSON.parse(localStorage.getItem('hubFavs')) || ['finance', 'pets']; } catch (e) { favs = ['finance', 'pets']; }
 let current = 'home', user = null;
 
@@ -87,6 +89,22 @@ function groceriesInfo() {
   const items = open ? [{ app: 'groceries', icon: 'cart', t: `${open} thing${open > 1 ? 's' : ''} on the shopping list`, s: names }] : [];
   return { items, open, glance: open ? `<b>${open} thing${open > 1 ? 's' : ''}</b> to get` : G.S.items.length ? '<b>All crossed off</b>' : 'The list is empty' };
 }
+function travelInfo() {
+  const w = appState('travel'), T = w && w.__trv;
+  if (!T || !T.S.loaded) return { items: [], glance: 'Waking up…' };
+  const up = T.S.trips.filter(t => daysTo(t.end_date || t.start_date) >= 0).sort((a, b) => a.start_date < b.start_date ? -1 : 1), t = up[0];
+  if (!t) return { items: [], glance: 'No trips planned' };
+  const d = daysTo(t.start_date), name = t.name || (t.cities || [])[0] || t.country, st = T.tripStats(t);
+  const whenTxt = d > 1 ? `in ${d} days` : d === 1 ? 'tomorrow' : d === 0 ? 'today' : 'now';
+  const items = d <= 30 ? [{ app: 'travel', icon: 'plane', urgent: d <= 7 && st.toBook > 0, t: `${name} ${whenTxt}`, s: st.toBook ? `${st.toBook} still to book` : st.open ? `${st.open} thing${st.open > 1 ? 's' : ''} to do` : 'All booked' }] : [];
+  // money and deadlines on any trip: payments due within a week, free cancellation ending within 3 days
+  T.S.items.filter(i => i.kind === 'stay' && i.status === 'booked').forEach(i => {
+    const x = i.data || {}, nm = x.name || i.title;
+    if (x.pay === 'later' && x.pay_by) { const p = daysTo(x.pay_by); if (p <= 7) items.push({ app: 'travel', icon: 'wallet', urgent: p <= 2, t: `Pay ${nm}${x.pay_amount ? ' · ' + x.pay_amount : ''}`, s: p < 0 ? `${-p} days overdue` : p === 0 ? 'Due today' : p === 1 ? 'Due tomorrow' : `Due in ${p} days` }); }
+    if (x.cancel_until) { const c = daysTo(x.cancel_until); if (c >= 0 && c <= 3) items.push({ app: 'travel', icon: 'plane', urgent: c <= 1, t: `Free cancellation ends ${c === 0 ? 'today' : c === 1 ? 'tomorrow' : `in ${c} days`}`, s: nm }); }
+  });
+  return { items, glance: `<b>${esc(name)}</b> ${whenTxt}` };
+}
 
 /* ---------- the bird's little remarks ---------- */
 const GENERAL = ['Tweet!', 'Chirp chirp', 'Everything’s cosy in here', 'Home sweet nest', 'I’d make you tea if I had hands',
@@ -136,8 +154,8 @@ function drawHome() {
   if (!user) return;
   const h = new Date().getHours();
   $('#greet').textContent = h < 5 ? 'Still up?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  const p = petsInfo(), f = financeInfo(), g = groceriesInfo();
-  const all = [...p.items, ...f.items, ...g.items], byUrgency = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0);
+  const p = petsInfo(), f = financeInfo(), g = groceriesInfo(), tr = isSoon(app('travel')) ? { items: [], glance: '' } : travelInfo();
+  const all = [...p.items, ...f.items, ...g.items, ...tr.items], byUrgency = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0);
   // up to 5 rows, but every app with something to say gets at least one of them
   const sorted = [...all].sort(byUrgency);
   const seen = new Map(); sorted.forEach(i => { if (!seen.has(i.app)) seen.set(i.app, i); });
@@ -148,8 +166,8 @@ function drawHome() {
   $('#feed').innerHTML = items.length ? items.map(i => { const a = app(i.app); return `<button class="trow ${i.urgent ? 'urgent' : ''}" data-open="${i.app}">
       <span class="dot" style="background:${a.tint};color:${a.c}">${ic(i.icon)}</span><span><div class="t">${esc(i.t)}</div><div class="s">${a.name} · ${esc(i.s)}</div></span><span class="go">${ic('chev-right')}</span></button>`; }).join('')
     : `<div class="calm"><span class="dot">${ic('leaf')}</span>Nothing needs you right now. Put the kettle on.</div>`;
-  const gl = { pets: p.glance, finance: f.glance, groceries: g.glance };
-  $('#grid').innerHTML = APPS.map(a => a.soon
+  const gl = { pets: p.glance, finance: f.glance, groceries: g.glance, travel: tr.glance };
+  $('#grid').innerHTML = APPS.map(a => isSoon(a)
     ? `<div class="tile soon"><span class="blob">${ic(a.icon)}</span><span class="name">${a.name}</span><span class="egg">Hatching soon</span></div>`
     : `<button class="tile" style="--c:${a.c}" data-open="${a.k}"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span>
         <span class="name">${a.name}</span><span class="glance">${gl[a.k]}</span>
@@ -188,7 +206,7 @@ function open(k) {
   closeSheet();
   if (k === current) return;
   if (k === 'home') { $('#s-app').classList.add('hidden'); $('#s-home').classList.remove('hidden'); current = 'home'; drawHome(); return; }
-  const a = app(k); if (!a || a.soon) return;
+  const a = app(k); if (!a || isSoon(a)) return;
   frame(k);
   Object.entries(frames).forEach(([key, f]) => f.classList.toggle('off', key !== k));
   $('#pill').innerHTML = `${a.name}<span class="chev">${ic('chev-down')}</span>`;
@@ -200,10 +218,10 @@ function open(k) {
 function openSheet(html) { $('#sheet').innerHTML = `<div class="grab"></div>` + html; $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); }
 function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); }
 function switcher() {
-  const pinned = APPS.filter(a => favs.includes(a.k) && !a.soon), others = APPS.filter(a => !favs.includes(a.k));
+  const pinned = APPS.filter(a => favs.includes(a.k) && !isSoon(a)), others = APPS.filter(a => !favs.includes(a.k) || isSoon(a));
   openSheet(`<h2>Where to?</h2>
     ${pinned.length ? `<div class="favrow">${pinned.map(a => `<button class="fv ${current === a.k ? 'cur' : ''}" data-open="${a.k}"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span>${a.name}</button>`).join('')}</div>` : ''}
-    ${others.length ? `<div class="lbl" style="margin-top:${pinned.length ? 14 : 0}px">${pinned.length ? 'More apps' : 'All apps'}</div><div class="list">${others.map(a => a.soon
+    ${others.length ? `<div class="lbl" style="margin-top:${pinned.length ? 14 : 0}px">${pinned.length ? 'More apps' : 'All apps'}</div><div class="list">${others.map(a => isSoon(a)
       ? `<div class="li soon"><span class="dot">${ic(a.icon)}</span>${a.name}<span class="muted">Hatching soon</span></div>`
       : `<button class="li" data-open="${a.k}"><span class="dot" style="background:${a.c}">${ic(a.icon)}</span>${a.name}</button>`).join('')}</div>` : ''}`);
 }
@@ -253,7 +271,7 @@ function signedIn(u) {
   user = u;
   $('#s-login').classList.add('hidden'); $('#boot').hidden = true;
   current = 'app-none'; open('home');
-  APPS.filter(a => !a.soon).forEach(a => frame(a.k)); // warm both apps up in the background
+  APPS.filter(a => !isSoon(a)).forEach(a => frame(a.k)); // warm the apps up in the background
 }
 sb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') setTimeout(newPassword, 300);
