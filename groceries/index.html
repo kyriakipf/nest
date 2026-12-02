@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFF8F1">
+  <script src="../shared/theme.js"></script>
+  <title>Groceries · Nest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>html,body{background:#FFF8F1}html[data-theme=dark],html[data-theme=dark] body{background:#1C1815}</style>
+</head>
+<body>
+  <main id="app"></main>
+  <div id="toast" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+  window.NEST_HEADER = { reset: () => window.__groc && window.__groc.reset(), hide: [] };
+  </script>
+  <script src="../shared/load.js"></script>
+  <script>NEST_LOAD(['style.css'], ['../shared/config.js', '../shared/demo.js', 'app.js', '../shared/bridge.js']);</script>
+</body>
+</html>
