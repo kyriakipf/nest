@@ -1,0 +1,43 @@
+/* ===== Dark mode (follows the Nest setting) ===== */
+:root[data-theme=dark] {
+  --bg: #1C1815; --card: #27221E; --ink: #F3EAE2; --muted: #A89A90; --line: #3A322C; --soft: #322B26;
+  --accent: #EC9468; --ok: #6DBE8A; --warn: #F0B14F; --bad: #F08A7E;
+  --shadow: 0 2px 10px rgba(0, 0, 0, .3);
+  color-scheme: dark;
+}
+:root[data-theme=dark] #tabs { background: rgba(39, 34, 30, .96); }
+:root[data-theme=dark] .chip.sel, :root[data-theme=dark] .filters .chip.sel, :root[data-theme=dark] .btn,
+:root[data-theme=dark] .mini-btn.dark, :root[data-theme=dark] #toast, :root[data-theme=dark] #update-bar { color: var(--bg); }
+:root[data-theme=dark] #toast button { color: #B4552A; }
+:root[data-theme=dark] .mini-btn { border-color: var(--line); }
+:root[data-theme=dark] #sheet::before { background: #4A413A; }
+:root[data-theme=dark] #sheet-backdrop { background: rgba(0, 0, 0, .55); }
+:root[data-theme=dark] .swatch { border-color: var(--card); }
+:root[data-theme=dark] .alert-row + .alert-row { border-top-color: rgba(255, 255, 255, .08); }
+:root[data-theme=dark] .sticky-head.stuck { box-shadow: 0 6px 12px -8px rgba(0, 0, 0, .6); }
+/* due / warning */
+:root[data-theme=dark] .meal.due, :root[data-theme=dark] .meal-row.due, :root[data-theme=dark] .chip.med-due,
+:root[data-theme=dark] .alert-card, :root[data-theme=dark] .banner, :root[data-theme=dark] .alert-strip { background: #3A2D17; border-color: #5C4620; }
+:root[data-theme=dark] .meal.due { border-color: var(--warn); }
+:root[data-theme=dark] .meal.due .m-t, :root[data-theme=dark] .meal-row .m-st.due, :root[data-theme=dark] .meal .m-st.due { color: #F0C26A; }
+:root[data-theme=dark] .badge.soon { background: #3A2D17; color: #F0C26A; }
+/* bad / left food */
+:root[data-theme=dark] .meal.poor, :root[data-theme=dark] .meal-row.poor,
+:root[data-theme=dark] .alert-card.bad, :root[data-theme=dark] .alert-strip.bad { background: #3D2220; border-color: #6B3530; }
+:root[data-theme=dark] .badge.over, :root[data-theme=dark] .btn.danger { background: #3D2220; color: #F2A196; }
+:root[data-theme=dark] .meal-row.poor .m-st, :root[data-theme=dark] .meal.poor .m-st { color: #F2A196; }
+/* ok / done */
+:root[data-theme=dark] .chip.med-done, :root[data-theme=dark] .badge.ok { background: #1E3628; color: #8BD3A5; }
+:root[data-theme=dark] .chip.med-done .ic { color: #8BD3A5; }
+:root[data-theme=dark] .btn.cal { background: #1E2D4A; color: #9DBDF5; }
+:root[data-theme=dark] .demo-bar { background: #2E2540; color: #C9B3F0; }
+:root[data-theme=dark] .meal-row .m-st.blank, :root[data-theme=dark] .meal .m-st.blank { color: #5E534B; }
+:root[data-theme=dark] svg circle[fill="#fff"] { fill: var(--card); }
+:root[data-theme=dark] .avatar { background: color-mix(in srgb, var(--c) 30%, var(--card)); color: color-mix(in srgb, var(--c) 60%, white); border-color: color-mix(in srgb, var(--c) 45%, var(--card)); }
+:root[data-theme=dark] .meal.done { background: color-mix(in srgb, var(--c) 24%, var(--card)); }
+:root[data-theme=dark] .chip.counter { background: color-mix(in srgb, var(--c) 20%, var(--card)); }
+:root[data-theme=dark] .r-ico { background: var(--soft) !important; }
+:root[data-theme=dark] .cat-tab.sel { background: color-mix(in srgb, var(--c) 26%, var(--card)); }
+:root[data-theme=dark] .meal-row.done { background: color-mix(in srgb, var(--c) 22%, var(--card)); }
+:root[data-theme=dark] .chip.counter .ic, :root[data-theme=dark] .meal-row .m-st, :root[data-theme=dark] .meal-row.done .m-ico,
+:root[data-theme=dark] .meal .m-st, :root[data-theme=dark] .meal.done .m-ico, :root[data-theme=dark] .meal.done .m-t { color: color-mix(in srgb, var(--c) 55%, white); }

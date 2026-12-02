@@ -1,11 +1,16 @@
-/* Nest look: warm cream, same fonts as the hub */
-:root{--bg:#FFF8F1;--card:#fff;--card2:#FBF1E8;--text:#3B302C;--muted:#8C7F78;--line:#F0E6DD;--brand:#3E9B74;--ok:#3E9B74;--warn:#E9A23B;--bad:#DC6B6B;--r:20px;color-scheme:light}
-@media (prefers-color-scheme: light){:root{--bg:#FFF8F1;--card:#fff;--card2:#FBF1E8;--text:#3B302C;--muted:#8C7F78;--line:#F0E6DD;--brand:#3E9B74}}
-@media (prefers-color-scheme: dark){:root{--bg:#FFF8F1;--card:#fff;--card2:#FBF1E8;--text:#3B302C;--muted:#8C7F78;--line:#F0E6DD;--brand:#3E9B74}}
+/* Nest look: warm cream (or warm dark), same fonts as the hub */
+:root{--bg:#FFF8F1;--card:#fff;--card2:#FBF1E8;--field:#F5F4F2;--text:#3B302C;--muted:#8C7F78;--line:#F0E6DD;--brand:#3E9B74;--ok:#3E9B74;--warn:#E9A23B;--bad:#DC6B6B;--r:20px;--sh:0 2px 10px rgba(110,70,40,.07);color-scheme:light}
+:root[data-theme=dark]{--bg:#1C1815;--card:#27221E;--card2:#322B26;--field:#302C29;--text:#F3EAE2;--muted:#A89A90;--line:#3A322C;--brand:#4FB487;--ok:#4FB487;--warn:#F0B14F;--bad:#F08A7E;--sh:0 2px 10px rgba(0,0,0,.3);color-scheme:dark}
 html,body{font-family:Nunito,system-ui,sans-serif!important}
 h1,h2,h3,.big{font-family:Fraunces,Georgia,serif!important;letter-spacing:-.01em}
-.card,.fbody{border-color:transparent!important;box-shadow:0 2px 10px rgba(110,70,40,.07)!important}
+.card,.fbody{border-color:transparent!important;box-shadow:var(--sh)!important}
 .tab.add{box-shadow:0 6px 18px rgba(62,155,116,.4)!important}
+/* inputs: plain neutral fields, not cream */
+input,select,textarea{background:var(--field)!important;border-color:var(--field)!important}
+input:focus,select:focus,textarea:focus{border-color:var(--brand)!important;background:var(--card)!important}
+input.switch{background:var(--line)!important;border-color:transparent!important}
+input.switch:checked{background:var(--brand)!important}
 /* inside Nest: the page header lives in the hub's top bar */
 .embedded .view{padding-top:8px!important}
 .embedded .view.view-budgets{padding-top:0!important}
+.seg{background:var(--field)!important}
