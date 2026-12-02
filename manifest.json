@@ -1,16 +1,16 @@
 {
-  "name": "Nest – our money",
+  "name": "Nest",
   "short_name": "Nest",
-  "description": "Shared expenses, budgets and house savings",
+  "description": "Everything for our home: money, pets and more",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b0c0f",
-  "theme_color": "#0b0c0f",
+  "background_color": "#FFF8F1",
+  "theme_color": "#FFF8F1",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-192_1.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512_1.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512_1.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

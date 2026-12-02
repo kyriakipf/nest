@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFF8F1">
+  <title>Finance · Nest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>html,body{background:#FFF8F1}</style>
+</head>
+<body>
+  <div id="app"><div class="loading">Loading…</div></div>
+  <div id="sheet" class="sheet hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+  <script>
+  window.NEST_HEADER = {
+    reset: () => { const F = window.__nestFinance; if (!F) return; try { if (typeof closeSheet === 'function') closeSheet(); } catch (e) {}
+      Object.assign(F.S, { tab: 'home', period: 0, f: {}, bPage: 0, savMode: 'together' }); F.S.month = (d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'))(new Date()); F.render(); },
+    hide: ['.monthnav', '.titlerow', '.folders.titled .fhead > h1'],
+    picker: { root: '.monthnav', prev: 'button:first-child', next: 'button:last-child', today: null, label: r => r.querySelector('h1').textContent.trim() },
+    seg: { root: '.titlerow', option: 'label[data-act]', isOn: o => !!o.querySelector('input:checked') }
+  };
+  </script>
+  <script src="../shared/load.js"></script>
+  <script>NEST_LOAD(['styles.css', 'theme.css'], ['../shared/config.js', 'app.js', 'hooks.js', '../shared/bridge.js']);</script>
+</body>
+</html>
