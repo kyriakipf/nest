@@ -670,35 +670,50 @@ function vbars(items, line) {
   return s + '</svg>';
 }
 
+// Stats follow your pay periods (from one "Got paid" to the next) once you use them; otherwise calendar months.
+function statsRanges() {
+  const P = payPeriod(S.period || 0), today = todayStr();
+  if (P) {
+    const span = i => { const p = payPeriod(i); return p && p.i === i ? { from: p.from, to: p.to || today, end: p.end, label: `${fmtDate(p.from)} – ${p.to ? fmtDate(p.to) : 'today'}`, short: fmtDate(p.from) } : null; };
+    const cur = span(P.i), prev = span(P.i + 1);
+    const trend = [...Array(6)].map((_, k) => span(P.i + 5 - k)).filter(Boolean);
+    const days = Math.max(1, daysBetween(cur.from, cur.to) + 1);
+    return { nav: homeNav(homeRange()), cur, prev, trend, days, unit: 'pay period', prevWord: 'last pay period' };
+  }
+  const isNow = S.month === monthKey(new Date()), m = k => ({ from: k + '-01', to: k + '-' + String(daysInMonth(k)).padStart(2, '0'), label: monthLabel(k, true), short: monthLabel(k, true), key: k });
+  return { nav: monthNav(), cur: m(S.month), prev: m(addMonths(S.month, -1)), trend: [...Array(6)].map((_, i) => m(addMonths(S.month, i - 5))),
+    days: isNow ? new Date().getDate() : daysInMonth(S.month), unit: 'month', prevWord: 'last month' };
+}
+const rangeExp = (r, all = false) => r ? S.exp.filter(e => e.spent_on >= r.from && e.spent_on <= r.to && (all || e.paid_by === uid())) : [];
+
 function viewStats() {
-  const ex = spendOnly(monthExp()), prevKey = addMonths(S.month, -1), prev = spendOnly(monthExp(prevKey));
+  const R = statsRanges();
+  const ex = spendOnly(rangeExp(R.cur)), prev = spendOnly(rangeExp(R.prev));
   const spent = sum(ex), prevSpent = sum(prev), budget = myBudgetTotal();
   const t = catTotals(ex), tp = catTotals(prev);
-  const isNow = S.month === monthKey(new Date());
-  const days = isNow ? new Date().getDate() : daysInMonth(S.month);
+  const days = R.days;
   const diffTotal = spent - prevSpent;
 
   const trendBody = () => {
-    const months = [...Array(6)].map((_, i) => addMonths(S.month, i - 5));
-    const trend = months.map(k => ({ label: monthLabel(k, true), value: sum(spendOnly(monthExp(k))), hi: k === S.month }));
+    const trend = R.trend.map(r => ({ label: r.short, value: sum(spendOnly(rangeExp(r))), hi: r.from === R.cur.from }));
     const withData = trend.filter(x => x.value);
     const avg = withData.length ? sum(withData, x => x.value) / withData.length : 0;
-    return `${vbars(trend, budget)}<p class="muted">Average ${eur0(avg)} a month. The dashed line is your monthly budget (${eur0(budget)}).</p>`;
+    return `${vbars(trend, budget)}<p class="muted">Average ${eur0(avg)} a ${R.unit}. The dashed line is your monthly budget (${eur0(budget)}).</p>`;
   };
 
   const compareBody = () => {
     const changes = S.cats.filter(c => !isSavingCat(c)).map(c => ({ c, now: t[c.id] || 0, prev: tp[c.id] || 0 }))
       .map(x => ({ ...x, d: x.now - x.prev })).filter(x => Math.abs(x.d) >= 1)
       .sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
-    return `<p class="muted" style="margin-top:0">${monthLabel(S.month, true)} compared with ${monthLabel(prevKey, true)}</p>` +
+    return `<p class="muted" style="margin-top:0">${R.cur.label} compared with ${R.prev ? R.prev.label : R.prevWord}</p>` +
       (changes.length ? changes.map(x => `<div class="row between cat"><span class="cname">${catIc(x.c)} ${esc(x.c.name)}</span>
         <span class="amt ${x.d > 0 ? 'neg' : 'pos'}">${x.d > 0 ? ic('up', 13) + ' +' : ic('down', 13) + ' '}${eur0(x.d)}</span></div>`).join('') : '<div class="empty">No change yet</div>');
   };
 
   const whoBody = () => {
-    const all = spendOnly(monthExp(S.month, true)), total = sum(all);
+    const all = spendOnly(rangeExp(R.cur, true)), total = sum(all);
     const people = S.members.map(m => ({ m, v: sum(all.filter(e => e.paid_by === m.user_id)), b: myBudgetTotal(m.user_id) }));
-    return `<p class="muted" style="margin-top:0">Together ${eur0(total)} this month</p>
+    return `<p class="muted" style="margin-top:0">Together ${eur0(total)} this ${R.unit}</p>
       ${people.map(p => `<div class="cat"><div class="row between"><span>${esc(p.m.display_name)}</span>
         <span class="amt">${eur0(p.v)} <span class="muted">/ ${eur0(p.b)}</span></span></div>
         ${bar(p.b ? p.v / p.b : 0)}</div>`).join('')}`;
@@ -709,14 +724,14 @@ function viewStats() {
     return `<div class="list">${top.length ? top.map(expItem).join('') : '<div class="empty">—</div>'}</div>`;
   };
 
-  return `${monthNav()}
+  return `${R.nav}
   <div class="card"><div class="grid3" style="margin-top:0">
     <div class="stat"><b>${eur0(spent)}</b><span>Spent</span></div>
     <div class="stat"><b>${eur0(spent / days)}</b><span>Per day</span></div>
-    <div class="stat"><b class="${diffTotal > 0 ? 'neg' : 'pos'}">${prevSpent ? (diffTotal > 0 ? '+' : '') + eur0(diffTotal) : '—'}</b><span>vs last month</span></div>
+    <div class="stat"><b class="${diffTotal > 0 ? 'neg' : 'pos'}">${prevSpent ? (diffTotal > 0 ? '+' : '') + eur0(diffTotal) : '—'}</b><span>vs ${R.prevWord}</span></div>
   </div></div>
-  <div class="card"><h2>Last 6 months</h2>${trendBody()}</div>
-  <div class="card"><h2>Compared with last month</h2>${compareBody()}</div>
+  <div class="card"><h2>Last ${R.trend.length} ${R.unit}s</h2>${trendBody()}</div>
+  <div class="card"><h2>Compared with ${R.prevWord}</h2>${compareBody()}</div>
   <div class="card"><h2>You and your partner</h2>${whoBody()}</div>
   <div class="card"><h2>Biggest expenses</h2>${topBody()}</div>`;
 }
