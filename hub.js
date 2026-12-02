@@ -7,6 +7,7 @@ const VERSION = (() => { try { return localStorage.getItem('appVersion') || '0';
 const I = window.NEST_ICONS || {};
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n] || ''}"/></svg>`;
 const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
 const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -14,8 +15,8 @@ const daysTo = s => Math.round((new Date(s + 'T00:00') - new Date(ymd() + 'T00:0
 const euro = n => new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(n));
 
 const APPS = [
-  { k: 'finance', name: 'Finance', icon: 'wallet', c: 'var(--fin)', tint: '#DFF1E8', src: 'finance/index.html' },
-  { k: 'pets', name: 'Pets', icon: 'paw', c: 'var(--pet)', tint: '#FDE5D6', src: 'pets/index.html' },
+  { k: 'finance', name: 'Finance', icon: 'wallet', c: 'var(--fin)', tint: 'var(--fin-t)', src: 'finance/index.html' },
+  { k: 'pets', name: 'Pets', icon: 'paw', c: 'var(--pet)', tint: 'var(--pet-t)', src: 'pets/index.html' },
   { k: 'groceries', name: 'Groceries', icon: 'cart', soon: true },
   { k: 'travel', name: 'Travel', icon: 'plane', soon: true },
 ];
@@ -81,7 +82,7 @@ function financeInfo() {
 
 /* ---------- the bird's little remarks ---------- */
 const GENERAL = ['Tweet!', 'Chirp chirp', 'Everything’s cosy in here', 'Home sweet nest', 'I’d make you tea if I had hands',
-  'Small bird, big plans', 'Who’s a good human? You are', 'Saving up for that house!',
+  'Small bird, big plans', 'Saving up for that house!',
   'Wanted level: ★★★★★ (a cat knocked a glass over)', 'GTA or chores? …Chores first'];
 let lastLine = '';
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -191,14 +192,18 @@ function switcher() {
   openSheet(`<h2>Where to?</h2>
     ${pinned.length ? `<div class="favrow">${pinned.map(a => `<button class="fv ${current === a.k ? 'cur' : ''}" data-open="${a.k}"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span>${a.name}</button>`).join('')}</div>` : ''}
     ${others.length ? `<div class="lbl" style="margin-top:${pinned.length ? 14 : 0}px">${pinned.length ? 'More apps' : 'All apps'}</div><div class="list">${others.map(a => a.soon
-      ? `<div class="li" style="color:#B3A699"><span class="dot" style="background:#EFE6DB;color:#BBAE9F">${ic(a.icon)}</span>${a.name}<span class="muted">Hatching soon</span></div>`
+      ? `<div class="li soon"><span class="dot">${ic(a.icon)}</span>${a.name}<span class="muted">Hatching soon</span></div>`
       : `<button class="li" data-open="${a.k}"><span class="dot" style="background:${a.c}">${ic(a.icon)}</span>${a.name}</button>`).join('')}</div>` : ''}`);
 }
 function settings() {
   openSheet(`<h2>Nest</h2>
     <div class="list"><div class="li">${ic('cat')} <span>Signed in as<br><span style="font-weight:600;color:var(--muted)">${esc(user?.email)}</span></span></div>
+      <div class="li">${ic('moon')} Appearance<div class="seg3" id="st-theme">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([k, t]) => `<button data-th="${k}" class="${(window.NEST_THEME ? NEST_THEME.get() : 'auto') === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
       <button class="li" id="st-update">${ic('refresh')} Check for updates<span class="muted">v${esc(VERSION)}</span></button>
-      <button class="li" id="st-out" style="color:#C0504D">${ic('logout')} Sign out</button></div>`);
+      <button class="li" id="st-out" style="color:var(--bad)">${ic('logout')} Sign out</button></div>`);
+  $('#st-theme').onclick = e => { const k = e.target.closest('[data-th]')?.dataset.th; if (!k || !window.NEST_THEME) return;
+    NEST_THEME.set(k); $$('#st-theme button').forEach(x => x.classList.toggle('on', x.dataset.th === k));
+    $$('#frames iframe').forEach(f => { try { f.contentWindow.NEST_THEME && f.contentWindow.NEST_THEME.apply(); } catch (err) {} }); };
   $('#st-update').onclick = async () => { closeSheet(); if (!(await checkVersion(true))) toast('You have the newest version'); };
   $('#st-out').onclick = async () => { closeSheet(); await sb.auth.signOut(); };
 }
