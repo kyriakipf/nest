@@ -123,3 +123,34 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:700;margin:0;letter-spacing
 --fin-t:#1F3A2F;--pet-t:#45291C;--gro-t:#1F2940;--trv-t:#1C3633;--faint:#5E534B;--soon:#4A413A;--soon-bg:#302924;--soon-ink:#857669;--on-ink:#1C1815;--bad:#F08A7E;--sh:0 2px 10px rgba(0,0,0,.3)}
 :root[data-theme=dark] .scrim{background:rgba(0,0,0,.55)}
 :root[data-theme=dark] .bird,:root[data-theme=dark] .homebtn{box-shadow:0 4px 12px rgba(0,0,0,.35)}
+
+/* ===== without the slop ===== */
+/* a deliberate neutral "stone" instead of cream; colour comes from the apps, not the background */
+:root{--bg:#F4F3F0;--card:#fff;--ink:#28231F;--muted:#756E68;--line:#E5E2DD;--soft:#ECEAE6;--faint:#C9C4BE;--soon:#DAD6D0;--soon-bg:#E9E6E2;--soon-ink:#A19A93;--r:14px;--sh:0 1px 3px rgba(30,25,20,.08)}
+:root[data-theme=dark]{--bg:#181614;--card:#23201D;--line:#34302C;--soft:#2C2926;--sh:0 1px 3px rgba(0,0,0,.4)}
+html,body,.phone,.screen,.abar,#s-app,.boot{background:var(--bg)}
+/* section titles: sentence case, set like headings, instead of tiny shouty labels */
+.lbl{font-family:Fraunces,Georgia,serif;text-transform:none;letter-spacing:0;font-size:17px;font-weight:700;color:var(--ink);margin:22px 2px 8px}
+.lbl .hint{font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:13px;color:var(--nest)}
+/* the bird only moves when you tap it */
+.bird .ic{animation:none}
+/* the tilted bird stays */
+/* app tiles: icon beside the name, no decorative corner circle */
+.tile{min-height:0;padding:14px;gap:6px}
+.tile::after{display:none}
+.tile .head{display:flex;align-items:center;gap:8px}
+.tile .blob{width:28px;height:28px;border-radius:8px;font-size:16px}
+.tile .name{font-size:18px}
+.tile .fav{top:6px;right:4px}
+.tile.soon{border-width:1.5px}
+.sheet{border-radius:18px 18px 0 0}
+.fv .blob{border-radius:14px}
+.today,.list{border-radius:var(--r)}
+.dot{border-radius:9px}
+.tile .mark{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120px 80px at 100% 100%,color-mix(in srgb,var(--c) 16%,transparent),transparent 70%)}
+:root[data-theme=dark] .tile .mark{background:radial-gradient(120px 80px at 100% 100%,color-mix(in srgb,var(--c) 22%,transparent),transparent 70%)}
+.tile .head,.tile .glance{position:relative;z-index:1}
+/* extra top-bar bits an app can ask for: a back arrow and a single action button */
+.picker .pk-back{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:19px;color:var(--muted)}
+.picker .sg.act{background:var(--ink);color:var(--on-ink);gap:4px}
+.picker .sg.act .ic{font-size:15px}

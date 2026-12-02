@@ -89,6 +89,7 @@ function groceriesInfo() {
   const items = open ? [{ app: 'groceries', icon: 'cart', t: `${open} thing${open > 1 ? 's' : ''} on the shopping list`, s: names }] : [];
   return { items, open, glance: open ? `<b>${open} thing${open > 1 ? 's' : ''}</b> to get` : G.S.items.length ? '<b>All crossed off</b>' : 'The list is empty' };
 }
+
 function travelInfo() {
   const w = appState('travel'), T = w && w.__trv;
   if (!T || !T.S.loaded) return { items: [], glance: 'Waking up…' };
@@ -168,9 +169,9 @@ function drawHome() {
     : `<div class="calm"><span class="dot">${ic('leaf')}</span>Nothing needs you right now. Put the kettle on.</div>`;
   const gl = { pets: p.glance, finance: f.glance, groceries: g.glance, travel: tr.glance };
   $('#grid').innerHTML = APPS.map(a => isSoon(a)
-    ? `<div class="tile soon"><span class="blob">${ic(a.icon)}</span><span class="name">${a.name}</span><span class="egg">Hatching soon</span></div>`
-    : `<button class="tile" style="--c:${a.c}" data-open="${a.k}"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span>
-        <span class="name">${a.name}</span><span class="glance">${gl[a.k]}</span>
+    ? `<div class="tile soon"><span class="head"><span class="blob">${ic(a.icon)}</span><span class="name">${a.name}</span></span><span class="egg">Hatching soon</span></div>`
+    : `<button class="tile" style="--c:${a.c}" data-open="${a.k}"><span class="head"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span><span class="name">${a.name}</span></span>
+        <span class="glance">${gl[a.k]}</span><span class="mark" aria-hidden="true"></span>
         <span class="fav ${favs.includes(a.k) ? 'on' : ''}" data-fav="${a.k}" role="button" aria-label="Pin ${a.name}">${ic(favs.includes(a.k) ? 'star' : 'star-o')}</span></button>`).join('');
 }
 let homeTimer;
@@ -189,10 +190,13 @@ function dropFrames() { Object.values(frames).forEach(f => f.remove()); Object.k
 const pickers = {};
 function drawPicker() {
   const p = pickers[current], el = $('#picker');
-  if (!p || p.kind === 'none') { el.hidden = true; return; }
+  if (!p || (p.kind === 'none' && !p.back)) { el.hidden = true; return; }
   el.hidden = false;
-  el.classList.toggle('isseg', p.kind === 'seg');
-  if (p.kind === 'seg') { el.innerHTML = p.options.map((o, i) => `<button class="sg ${o.on ? 'on' : ''}" data-seg="${i}">${esc(o.label)}</button>`).join(''); return; }
+  el.classList.toggle('isseg', p.kind !== 'picker');
+  const back = p.back ? `<button class="pk-back" data-bridge="back" aria-label="Back">${ic('chev-left')}</button>` : '';
+  if (p.kind === 'action') { el.innerHTML = back + `<button class="sg act" data-bridge="action">${ic('plus')} ${esc(p.label)}</button>`; return; }
+  if (p.kind === 'seg') { el.innerHTML = back + p.options.map((o, i) => `<button class="sg ${o.on ? 'on' : ''}" data-seg="${i}">${esc(o.label)}</button>`).join(''); return; }
+  if (p.kind === 'none') { el.innerHTML = back; return; }
   el.innerHTML = `<button data-pick="prev" ${p.prev ? '' : 'disabled'} aria-label="Earlier">${ic('chev-left')}</button>
     <button class="pl ${p.today ? 'jump' : ''}" data-pick="today" ${p.today ? 'aria-label="Back to today"' : 'disabled style="opacity:1"'}>${esc(p.label)}</button>
     <button data-pick="next" ${p.next ? '' : 'disabled'} aria-label="Later">${ic('chev-right')}</button>`;
@@ -291,6 +295,8 @@ document.addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { open(o.dataset.open); return; }
   const sg = e.target.closest('[data-seg]');
   if (sg) { frames[current]?.contentWindow.postMessage({ nest: 'seg', i: +sg.dataset.seg }, '*'); return; }
+  const br = e.target.closest('[data-bridge]');
+  if (br) { frames[current]?.contentWindow.postMessage({ nest: br.dataset.bridge }, '*'); return; }
   const pk = e.target.closest('[data-pick]');
   if (pk) { if (!pk.disabled) frames[current]?.contentWindow.postMessage({ nest: 'pick', dir: pk.dataset.pick }, '*'); return; }
   if (e.target.closest('#homebtn')) { open('home'); return; }
