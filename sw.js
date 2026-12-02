@@ -1,6 +1,6 @@
 // Nest: keeps the app openable offline and installable. Network first, so updates arrive straight away.
-const CACHE = 'nest-hub-v1';
-const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'nest-hub-v2';
+const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192_1.png', './icons/icon-512_1.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
