@@ -1,0 +1,295 @@
+/* Nest — the household hub: sign-in, home screen, and the apps (Finance, Pets) */
+(() => {
+'use strict';
+const CFG = window.NEST_CONFIG;
+const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+const VERSION = (() => { try { return localStorage.getItem('appVersion') || '0'; } catch (e) { return '0'; } })();
+const I = window.NEST_ICONS || {};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n] || ''}"/></svg>`;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const daysTo = s => Math.round((new Date(s + 'T00:00') - new Date(ymd() + 'T00:00')) / 864e5);
+const euro = n => new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(n));
+
+const APPS = [
+  { k: 'finance', name: 'Finance', icon: 'wallet', c: 'var(--fin)', tint: '#DFF1E8', src: 'finance/index.html' },
+  { k: 'pets', name: 'Pets', icon: 'paw', c: 'var(--pet)', tint: '#FDE5D6', src: 'pets/index.html' },
+  { k: 'groceries', name: 'Groceries', icon: 'cart', soon: true },
+  { k: 'travel', name: 'Travel', icon: 'plane', soon: true },
+];
+const app = k => APPS.find(a => a.k === k);
+let favs; try { favs = JSON.parse(localStorage.getItem('hubFavs')) || ['finance', 'pets']; } catch (e) { favs = ['finance', 'pets']; }
+let current = 'home', user = null;
+
+document.querySelectorAll('[data-i]').forEach(e => e.innerHTML = ic(e.dataset.i));
+
+/* ---------- what each app wants you to know (read from the running apps) ---------- */
+const frames = {};
+const appState = k => { try { return frames[k] && frames[k].contentWindow; } catch (e) { return null; } };
+
+function petsInfo() {
+  const w = appState('pets'), C = w && w.__cat;
+  if (!C || !C.S.loaded) return { items: [], glance: 'Waking up…' };
+  const D = C.S, t = ymd(), now = new Date(), hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const cats = D.cats, nm = id => (cats.find(c => c.id === id) || {}).name;
+  const names = ids => ids.length === cats.length && ids.length > 1 ? 'All cats' : ids.map(nm).join(' & ');
+  const items = []; let next = null;
+  [['midday', '13:30', 'Midday'], ['evening', '19:30', 'Evening']].forEach(([k, time, label]) => {
+    const missing = cats.filter(c => !D.meals.some(m => m.cat_id === c.id && m.day === t && m.slot === k)).map(c => c.id);
+    if (!missing.length) return;
+    if (hm >= time) items.push({ app: 'pets', urgent: true, icon: 'paw', t: `${label} meal is due`, s: `${names(missing)} · ${time}` });
+    else if (!next) next = `${label} meal at ${time}`;
+  });
+  D.meds.filter(m => m.active && m.kind !== 'as_needed' && m.start_date <= t && (!m.end_date || m.end_date >= t)).forEach(m => {
+    (m.times && m.times.length ? m.times : ['day']).forEach(k => {
+      if (k !== 'day' && k > hm) return;
+      const given = D.events.some(e => e.kind === 'med_given' && e.ref_id === m.id && e.label === k && ymd(new Date(e.at)) === t);
+      if (!given) items.push({ app: 'pets', urgent: true, icon: 'pill', t: `${m.name} for ${nm(m.cat_id)}`, s: k === 'day' ? 'Any time today' : `Due at ${k}` });
+    });
+  });
+  const latest = {}, groups = {};
+  D.health.forEach(r => { const key = `${r.cat_id}|${r.kind}|${r.title.trim().toLowerCase()}`; if (!latest[key] || r.on_date > latest[key].on_date) latest[key] = r; });
+  D.health.forEach(r => { if (r.kind === 'vet' && r.on_date >= t && !r.done_at) latest['v' + r.id] = r; });
+  Object.values(latest).forEach(r => {
+    if (r.kind === 'vet') { if (r.on_date >= t && !r.done_at && daysTo(r.on_date) <= 3) (groups['v' + r.title + r.on_date] ||= { r, d: daysTo(r.on_date), ids: [], vet: true }).ids.push(r.cat_id); return; }
+    if (r.next_due && daysTo(r.next_due) <= 7) (groups[r.title + r.next_due] ||= { r, d: daysTo(r.next_due), ids: [] }).ids.push(r.cat_id);
+  });
+  Object.values(groups).sort((a, b) => a.d - b.d).forEach(g => {
+    const ids = [...new Set(g.ids)];
+    const when = g.d < 0 ? `${-g.d} days overdue` : g.d === 0 ? 'today' : g.d === 1 ? 'tomorrow' : `in ${g.d} days`;
+    items.push(g.vet ? { app: 'pets', urgent: g.d <= 0, icon: 'cat', t: `Vet: ${g.r.title} ${when}`, s: `${names(ids)}${g.r.appt_time ? ' · ' + g.r.appt_time : ''}` }
+      : { app: 'pets', urgent: g.d <= 0, icon: 'vaccine', t: `${g.r.title} ${g.d < 0 ? 'is overdue' : 'due ' + when}`, s: `${names(ids)}${g.d < 0 ? ' · ' + when : ''}` });
+  });
+  const due = items.find(i => /meal is due/.test(i.t));
+  const glance = due ? `<b>${esc(due.t.replace(' is due', ''))}</b> is due` : items.length ? `<b>${items.length} thing${items.length > 1 ? 's' : ''}</b> need${items.length > 1 ? '' : 's'} you` : next ? `Next: <b>${esc(next)}</b>` : '<b>All fed</b> and happy';
+  return { items, glance, D };
+}
+function financeInfo() {
+  const w = appState('finance'), F = w && w.__nestFinance;
+  const sum = F && F.summary && F.summary();
+  if (!sum) return { items: [], glance: 'Waking up…' };
+  const items = [];
+  sum.cats.forEach(c => {
+    if (c.spent / c.budget >= .85) items.push({ app: 'finance', urgent: c.spent > c.budget, icon: 'wallet',
+      t: c.spent > c.budget ? `${c.name}: ${euro(c.spent - c.budget)} over budget` : `${c.name}: only ${euro(c.budget - c.spent)} left`, s: `${Math.round(c.spent / c.budget * 100)}% of your budget used` });
+  });
+  sum.bills.forEach(b => items.push({ app: 'finance', icon: 'receipt', t: `${b.name} bill to log`, s: b.max ? `Usually ${euro(b.min)}–${euro(b.max)}` : 'Waiting for the amount' }));
+  return { items, rest: sum.left, glance: `<b>${euro(sum.left)}</b> left · ${sum.daysLeft} day${sum.daysLeft === 1 ? '' : 's'} to go` };
+}
+
+/* ---------- the bird's little remarks ---------- */
+const GENERAL = ['Tweet!', 'Chirp chirp', 'Everything’s cosy in here', 'Home sweet nest', 'I’d make you tea if I had hands',
+  'Small bird, big plans', 'Who’s a good human? You are', 'Saving up for that house!',
+  'Wanted level: ★★★★★ (a cat knocked a glass over)', 'GTA or chores? …Chores first'];
+let lastLine = '';
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function birdContext() {
+  const out = [], now = new Date(), h = now.getHours(), dow = now.getDay(), t = ymd();
+  const p = petsInfo(), f = financeInfo(), P = p.D;
+  if (P) {
+    const nm = id => (P.cats.find(c => c.id === id) || {}).name;
+    const due = p.items.find(i => /meal is due/.test(i.t));
+    if (due) out.push('Vice City can wait. The cats can’t', 'Someone’s tummy is rumbling…', `Psst, it’s ${due.t.split(' ')[0].toLowerCase()} meal o’clock`, 'The cats are staring at their bowls');
+    const todays = P.meals.filter(m => m.day === t);
+    const everyCatAte = P.cats.length && P.cats.every(c => todays.some(m => m.cat_id === c.id));
+    if (everyCatAte && !due) out.push('All cats fed. You’re a great cat parent', 'Bowls empty, hearts full');
+    if (everyCatAte && todays.every(m => m.amount === 'all')) out.push('Clean bowls all round!');
+    if (!todays.length && h >= 9) out.push('Have you fed the cats?');
+    const med = p.items.find(i => i.icon === 'pill'); if (med) out.push(`Don’t forget: ${med.t}`);
+    const over = p.items.find(i => /overdue/.test(i.t) && i.icon === 'vaccine'); if (over) out.push(`${over.t.replace(' is overdue', '')} is overdue. The fleas are taking notes`);
+    const vet = p.items.find(i => /^Vet:/.test(i.t)); if (vet) out.push(/today|tomorrow/.test(vet.t) ? 'Vet trip coming up. Hide the carrier!' : 'A vet visit is on the calendar');
+    const puke = P.events.find(e => e.kind === 'vomit' && ymd(new Date(e.at)) === t); if (puke) out.push(`Rough day for ${nm(puke.cat_id)}. Extra cuddles?`);
+  }
+  if (f.rest != null) {
+    const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), left = dim - now.getDate();
+    const overCat = f.items.find(i => /over budget/.test(i.t)); if (overCat) out.push(`${overCat.t.split(':')[0]} went a bit wild this month`, 'That’s a five-star spending spree');
+    const bill = f.items.find(i => /bill to log/.test(i.t)); if (bill) out.push(`The ${bill.t.replace(' bill to log', '').toLowerCase()} bill is waiting for you`);
+    if (left <= 4) out.push('Almost a new month. Hang in there');
+    if (f.rest > 0 && now.getDate() > 20) out.push('Look at you, still under budget', 'Lucia and Jason would be proud of this budget');
+  }
+  if (h >= 5 && h < 10) out.push('Coffee first, then cats');
+  if (h >= 23 || h < 5) out.push('The nest is sleeping. Shh…', 'Wasted? No, just sleepy', 'One more mission, then bed');
+  if (dow === 5) out.push('Happy Friday!');
+  if (dow === 0 || dow === 6) out.push('Lazy weekend vibes', 'Weekend plan: Leonida and cat naps');
+  if (!p.items.some(i => i.urgent) && !f.items.some(i => i.urgent)) out.push('All quiet in the nest', 'Nothing to do. Put your feet up');
+  return out;
+}
+function birdLine() {
+  const ctx = birdContext(); let line, n = 0;
+  do { line = ctx.length && Math.random() < .7 ? pick(ctx) : pick(GENERAL); } while (line === lastLine && n++ < 8);
+  return (lastLine = line);
+}
+
+/* ---------- home ---------- */
+function drawHome() {
+  if (!user) return;
+  const h = new Date().getHours();
+  $('#greet').textContent = h < 5 ? 'Still up?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const p = petsInfo(), f = financeInfo();
+  const all = [...p.items, ...f.items], items = [...all].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0)).slice(0, 5);
+  const n = all.filter(i => i.urgent).length;
+  $('#date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' +
+    (n === 0 ? 'all quiet in the nest' : n === 1 ? 'one thing needs you' : `${n} things need you`);
+  $('#feed').innerHTML = items.length ? items.map(i => { const a = app(i.app); return `<button class="trow ${i.urgent ? 'urgent' : ''}" data-open="${i.app}">
+      <span class="dot" style="background:${a.tint};color:${a.c}">${ic(i.icon)}</span><span><div class="t">${esc(i.t)}</div><div class="s">${a.name} · ${esc(i.s)}</div></span><span class="go">${ic('chev-right')}</span></button>`; }).join('')
+    : `<div class="calm"><span class="dot">${ic('leaf')}</span>Nothing needs you right now. Put the kettle on.</div>`;
+  const gl = { pets: p.glance, finance: f.glance };
+  $('#grid').innerHTML = APPS.map(a => a.soon
+    ? `<div class="tile soon"><span class="blob">${ic(a.icon)}</span><span class="name">${a.name}</span><span class="egg">Hatching soon</span></div>`
+    : `<button class="tile" style="--c:${a.c}" data-open="${a.k}"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span>
+        <span class="name">${a.name}</span><span class="glance">${gl[a.k]}</span>
+        <span class="fav ${favs.includes(a.k) ? 'on' : ''}" data-fav="${a.k}" role="button" aria-label="Pin ${a.name}">${ic(favs.includes(a.k) ? 'star' : 'star-o')}</span></button>`).join('');
+}
+let homeTimer;
+const drawHomeSoon = () => { clearTimeout(homeTimer); homeTimer = setTimeout(() => { if (current === 'home') drawHome(); }, 250); };
+
+/* ---------- apps ---------- */
+function frame(k) {
+  if (frames[k]) return frames[k];
+  const f = document.createElement('iframe');
+  f.src = app(k).src + '?v=' + encodeURIComponent(VERSION); f.title = app(k).name; f.className = 'off';
+  f.addEventListener('load', () => setTimeout(drawHomeSoon, 600));
+  $('#frames').appendChild(f); frames[k] = f;
+  return f;
+}
+function dropFrames() { Object.values(frames).forEach(f => f.remove()); Object.keys(frames).forEach(k => delete frames[k]); }
+const pickers = {};
+function drawPicker() {
+  const p = pickers[current], el = $('#picker');
+  if (!p || p.kind === 'none') { el.hidden = true; return; }
+  el.hidden = false;
+  el.classList.toggle('isseg', p.kind === 'seg');
+  if (p.kind === 'seg') { el.innerHTML = p.options.map((o, i) => `<button class="sg ${o.on ? 'on' : ''}" data-seg="${i}">${esc(o.label)}</button>`).join(''); return; }
+  el.innerHTML = `<button data-pick="prev" ${p.prev ? '' : 'disabled'} aria-label="Earlier">${ic('chev-left')}</button>
+    <button class="pl ${p.today ? 'jump' : ''}" data-pick="today" ${p.today ? 'aria-label="Back to today"' : 'disabled style="opacity:1"'}>${esc(p.label)}</button>
+    <button data-pick="next" ${p.next ? '' : 'disabled'} aria-label="Later">${ic('chev-right')}</button>`;
+}
+window.addEventListener('message', e => {
+  const d = e.data || {}; if (d.nest !== 'header') return;
+  const k = Object.keys(frames).find(key => frames[key].contentWindow === e.source); if (!k) return;
+  pickers[k] = d; if (k === current) drawPicker(); else drawHomeSoon();
+});
+function open(k) {
+  closeSheet();
+  if (k === current) return;
+  if (k === 'home') { $('#s-app').classList.add('hidden'); $('#s-home').classList.remove('hidden'); current = 'home'; drawHome(); return; }
+  const a = app(k); if (!a || a.soon) return;
+  frame(k);
+  Object.entries(frames).forEach(([key, f]) => f.classList.toggle('off', key !== k));
+  $('#pill').innerHTML = `${a.name}<span class="chev">${ic('chev-down')}</span>`;
+  $('#s-home').classList.add('hidden'); $('#s-app').classList.remove('hidden'); current = k;
+  drawPicker(); try { frames[k].contentWindow.postMessage({ nest: 'reset' }, '*'); } catch (e) {}
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html) { $('#sheet').innerHTML = `<div class="grab"></div>` + html; $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); }
+function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); }
+function switcher() {
+  const pinned = APPS.filter(a => favs.includes(a.k) && !a.soon), others = APPS.filter(a => !favs.includes(a.k));
+  openSheet(`<h2>Where to?</h2>
+    ${pinned.length ? `<div class="favrow">${pinned.map(a => `<button class="fv ${current === a.k ? 'cur' : ''}" data-open="${a.k}"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span>${a.name}</button>`).join('')}</div>` : ''}
+    ${others.length ? `<div class="lbl" style="margin-top:${pinned.length ? 14 : 0}px">${pinned.length ? 'More apps' : 'All apps'}</div><div class="list">${others.map(a => a.soon
+      ? `<div class="li" style="color:#B3A699"><span class="dot" style="background:#EFE6DB;color:#BBAE9F">${ic(a.icon)}</span>${a.name}<span class="muted">Hatching soon</span></div>`
+      : `<button class="li" data-open="${a.k}"><span class="dot" style="background:${a.c}">${ic(a.icon)}</span>${a.name}</button>`).join('')}</div>` : ''}`);
+}
+function settings() {
+  openSheet(`<h2>Nest</h2>
+    <div class="list"><div class="li">${ic('cat')} <span>Signed in as<br><span style="font-weight:600;color:var(--muted)">${esc(user?.email)}</span></span></div>
+      <button class="li" id="st-update">${ic('refresh')} Check for updates<span class="muted">v${esc(VERSION)}</span></button>
+      <button class="li" id="st-out" style="color:#C0504D">${ic('logout')} Sign out</button></div>`);
+  $('#st-update').onclick = async () => { closeSheet(); if (!(await checkVersion(true))) toast('You have the newest version'); };
+  $('#st-out').onclick = async () => { closeSheet(); await sb.auth.signOut(); };
+}
+let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2000); }
+
+/* ---------- sign in ---------- */
+function showLogin(msg) {
+  $('#s-login').classList.remove('hidden'); $('#s-home').classList.add('hidden'); $('#s-app').classList.add('hidden');
+  $('#lg-err').textContent = msg || '';
+}
+$('#login-form').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('#lg-btn'); btn.disabled = true; $('#lg-err').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('#lg-email').value.trim(), password: $('#lg-pass').value });
+  btn.disabled = false;
+  if (error) $('#lg-err').textContent = error.message === 'Invalid login credentials' ? 'Wrong email or password.' : error.message;
+};
+$('#lg-forgot').onclick = async () => {
+  const email = $('#lg-email').value.trim();
+  if (!email) { $('#lg-err').textContent = 'Type your email first.'; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  $('#lg-err').textContent = error ? error.message : 'Check your email for a reset link.';
+};
+function newPassword() {
+  openSheet(`<h2>Set a new password</h2><label class="f"><span>New password</span><input class="inp" type="password" id="np" autocomplete="new-password"></label>
+    <button class="btn" id="np-save">Save password</button><div class="err" id="np-err"></div>`);
+  $('#np-save').onclick = async () => {
+    const p = $('#np').value; if (p.length < 6) { $('#np-err').textContent = 'At least 6 characters'; return; }
+    const { error } = await sb.auth.updateUser({ password: p });
+    if (error) { $('#np-err').textContent = error.message; return; }
+    closeSheet(); toast('Password updated');
+  };
+}
+function signedIn(u) {
+  user = u;
+  $('#s-login').classList.add('hidden'); $('#boot').hidden = true;
+  current = 'app-none'; open('home');
+  APPS.filter(a => !a.soon).forEach(a => frame(a.k)); // warm both apps up in the background
+}
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') setTimeout(newPassword, 300);
+  const u = session?.user || null;
+  if ((u?.id || null) === (user?.id || null)) return;
+  if (u) signedIn(u);
+  else { user = null; dropFrames(); $('#boot').hidden = true; showLogin(); }
+});
+sb.auth.getSession().then(({ data }) => { if (!data.session) { $('#boot').hidden = true; showLogin(); } });
+
+/* ---------- taps ---------- */
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-fav]');
+  if (f) { e.stopPropagation(); const k = f.dataset.fav; favs = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k];
+    try { localStorage.setItem('hubFavs', JSON.stringify(favs)); } catch (er) {} drawHome(); toast(favs.includes(k) ? `${app(k).name} pinned` : `${app(k).name} unpinned`); return; }
+  if (e.target.closest('#pinhint')) { toast('Pinned apps show first in “Where to?”'); return; }
+  const o = e.target.closest('[data-open]'); if (o) { open(o.dataset.open); return; }
+  const sg = e.target.closest('[data-seg]');
+  if (sg) { frames[current]?.contentWindow.postMessage({ nest: 'seg', i: +sg.dataset.seg }, '*'); return; }
+  const pk = e.target.closest('[data-pick]');
+  if (pk) { if (!pk.disabled) frames[current]?.contentWindow.postMessage({ nest: 'pick', dir: pk.dataset.pick }, '*'); return; }
+  if (e.target.closest('#homebtn')) { open('home'); return; }
+  if (e.target.closest('#pill')) { switcher(); return; }
+  if (e.target.closest('#gear')) { settings(); return; }
+  if (e.target.closest('#scrim')) { closeSheet(); return; }
+  if (e.target.closest('#bird')) { const b = $('#bird .ic'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = 'wiggle .5s'; setTimeout(() => b.style.animation = '', 600); toast(birdLine()); }
+});
+setInterval(() => { if (current === 'home') drawHome(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { drawHomeSoon(); checkVersion(); } });
+
+/* ---------- new version ---------- */
+let updateShown = false;
+async function checkVersion(force) {
+  if (updateShown && !force) return true;
+  try {
+    const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
+    if (v && v > VERSION && /^[\w.-]{1,40}$/.test(v)) { showUpdate(); return true; }
+  } catch (e) {}
+  return false;
+}
+function showUpdate() {
+  if (updateShown) return; updateShown = true;
+  const bar = document.createElement('div'); bar.id = 'update-bar';
+  bar.innerHTML = `<span>A new version is ready</span><button>Update</button>`;
+  bar.querySelector('button').onclick = async () => {
+    bar.querySelector('button').textContent = 'Updating…';
+    try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.update(); if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+    location.reload();
+  };
+  document.body.appendChild(bar);
+}
+setInterval(checkVersion, 5 * 60000);
+checkVersion();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__nest = { frames, drawHome, birdContext };
+})();
