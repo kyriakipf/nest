@@ -155,3 +155,23 @@ html,body,.phone,.screen,.abar,#s-app,.boot{background:var(--bg)}
 .picker .sg.act{background:var(--ink);color:var(--on-ink);gap:4px}
 .picker .sg.act .ic{font-size:15px}
 :root{--wk:#7E5CC4;--wk-t:#EEE8F8}:root[data-theme=dark]{--wk:#A98BE6;--wk-t:#2E2640}
+.tile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.tile .fav{pointer-events:none;font-size:16px;padding:4px;top:8px;right:8px}
+.tile.holding{transform:scale(.96);transition:transform .45s ease}
+.tile.pinned-now .fav{animation:starpop .5s cubic-bezier(.2,1.6,.4,1)}
+.tile.pinned-now,.tile.unpinned-now{animation:tilepop .35s ease}
+@keyframes starpop{0%{transform:scale(0) rotate(-40deg)}100%{transform:none}}
+@keyframes tilepop{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:none}}
+/* an app can ask for a dark top bar (Workouts trophies) */
+#s-app.arcade .abar{background:#0B1226;transition:background .2s}#s-app.arcade .pill{color:#E8EEF9}#s-app.arcade .pill .chev{color:#8394BB}#s-app.arcade .picker{background:#111B38;box-shadow:none}#s-app.arcade .picker .pk-back{color:#E8EEF9}
+#s-app.arcade .picker button,#s-app.arcade .picker .pl{color:#E8EEF9}#s-app.arcade .picker .pl.jump{color:#FFD84A}#s-app.arcade .picker .sg{color:#8394BB}#s-app.arcade .picker .sg.on{background:#E8EEF9;color:#0B1226}#s-app.arcade .picker .sg.act{background:#FFD84A;color:#0B1226;border-radius:0;font-family:'Press Start 2P',monospace;font-size:9px;font-weight:400}
+#s-app.arcade .picker{border-radius:0;background:#111B38;border:2px solid #22305A;box-shadow:3px 3px 0 #060B19;padding:2px;gap:2px}#s-app.arcade .picker button{border-radius:0}#s-app.arcade .picker .pl{font-family:'Press Start 2P',monospace;font-size:9px;font-weight:400;text-transform:uppercase;padding:0 8px}#s-app.arcade .picker .sg.act{height:30px;padding:0 10px}
+.pages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -14px}
+.pages::-webkit-scrollbar{display:none}
+.pg{flex:0 0 100%;scroll-snap-align:start;padding:0 14px}
+.dots{display:flex;justify-content:center;gap:6px;padding:0 0 10px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--line);transition:.2s}
+.dots i.on{background:var(--ink);width:16px;border-radius:9px}
+#s-app.arcade .picker.isseg{background:none;border:0;box-shadow:none;padding:0;gap:10px}
+#s-app.arcade .picker.isseg .pk-back{width:38px;height:38px;background:#111B38;border:2px solid #22305A;box-shadow:3px 3px 0 #060B19}
+#s-app.arcade .picker.isseg .sg.act{height:38px;padding:0 12px;box-shadow:3px 3px 0 #060B19}
