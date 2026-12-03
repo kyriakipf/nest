@@ -88,7 +88,7 @@ function groceriesInfo() {
   if (!G || !G.S.loaded) return { items: [], glance: 'Waking up…' };
   const todo = G.S.items.filter(i => !i.done), open = todo.length;
   const names = todo.slice(0, 3).map(i => i.name).join(', ') + (open > 3 ? ` +${open - 3} more` : '');
-  const items = open ? [{ app: 'groceries', icon: 'cart', t: `${open} thing${open > 1 ? 's' : ''} on the shopping list`, s: names }] : [];
+  const items = open ? [{ app: 'groceries', icon: 'cart', t: `${open} thing${open > 1 ? 's' : ''} on the shopping list`, s: '' }] : [];
   return { items, open, glance: open ? `<b>${open} thing${open > 1 ? 's' : ''}</b> to get` : G.S.items.length ? '<b>All crossed off</b>' : 'The list is empty' };
 }
 
@@ -114,7 +114,7 @@ function workoutsInfo() {
   if (!W || !W.S.loaded) return { items: [], glance: 'Waking up…' };
   const list = W.today(), left = list.filter(m => !m.done);
   if (!list.length) return { items: [], glance: '<b>Rest day</b>' };
-  const items = left.length ? [{ app: 'workouts', icon: 'dumbbell', t: `${left.length} move${left.length > 1 ? 's' : ''} left today`, s: left.map(m => `${m.name} ${m.what}`).join(', ') }] : [];
+  const items = left.length ? [{ app: 'workouts', icon: 'dumbbell', t: `${left.length} move${left.length > 1 ? 's' : ''} left today`, s: '' }] : [];
   return { items, glance: left.length ? `<b>${list.length - left.length} of ${list.length}</b> done today` : '<b>All done</b> today' };
 }
 
@@ -168,23 +168,40 @@ function drawHome() {
   $('#greet').textContent = h < 5 ? 'Still up?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const p = petsInfo(), f = financeInfo(), g = groceriesInfo(), tr = isSoon(app('travel')) ? { items: [], glance: '' } : travelInfo(), wo = workoutsInfo();
   const all = [...p.items, ...f.items, ...g.items, ...tr.items, ...wo.items], byUrgency = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0);
-  // up to 5 rows, but every app with something to say gets at least one of them
+  // urgent first; every app with something to say gets a row early on. Shown 3 at a time.
   const sorted = [...all].sort(byUrgency);
   const seen = new Map(); sorted.forEach(i => { if (!seen.has(i.app)) seen.set(i.app, i); });
-  const items = [...seen.values(), ...sorted.filter(i => ![...seen.values()].includes(i))].slice(0, 5).sort(byUrgency);
+  const items = [...seen.values(), ...sorted.filter(i => ![...seen.values()].includes(i))].slice(0, 12).sort(byUrgency);
   const n = all.filter(i => i.urgent).length;
   $('#date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' +
     (n === 0 ? 'all quiet in the nest' : n === 1 ? 'one thing needs you' : `${n} things need you`);
-  $('#feed').innerHTML = items.length ? items.map(i => { const a = app(i.app); return `<button class="trow ${i.urgent ? 'urgent' : ''}" data-open="${i.app}">
-      <span class="dot" style="background:${a.tint};color:${a.c}">${ic(i.icon)}</span><span><div class="t">${esc(i.t)}</div><div class="s">${a.name} · ${esc(i.s)}</div></span><span class="go">${ic('chev-right')}</span></button>`; }).join('')
+  const row = i => { const a = app(i.app); return `<button class="trow ${i.urgent ? 'urgent' : ''}" data-open="${i.app}">
+      <span class="dot" style="background:${a.tint};color:${a.c}">${ic(i.icon)}</span><span><div class="t">${esc(i.t)}</div><div class="s">${a.name}${i.s ? ' · ' + esc(i.s) : ''}</div></span><span class="go">${ic('chev-right')}</span></button>`; };
+  const pages = []; for (let k = 0; k < items.length; k += 3) pages.push(items.slice(k, k + 3));
+  feedPages = pages.length; if (feedPage >= feedPages) feedPage = 0;
+  $('#feed').innerHTML = items.length ? `<div class="pages" id="pages">${pages.map(pg => `<div class="pg">${pg.map(row).join('')}</div>`).join('')}</div>
+      ${pages.length > 1 ? `<div class="dots">${pages.map((_, k) => `<i class="${k === feedPage ? 'on' : ''}"></i>`).join('')}</div>` : ''}`
     : `<div class="calm"><span class="dot">${ic('leaf')}</span>Nothing needs you right now. Put the kettle on.</div>`;
+  const pg = $('#pages'); if (pg && feedPage) pg.scrollLeft = feedPage * pg.clientWidth;
   const gl = { pets: p.glance, finance: f.glance, groceries: g.glance, travel: tr.glance, workouts: wo.glance };
   $('#grid').innerHTML = APPS.map(a => isSoon(a)
     ? `<div class="tile soon"><span class="head"><span class="blob">${ic(a.icon)}</span><span class="name">${a.name}</span></span><span class="egg">Hatching soon</span></div>`
     : `<button class="tile" style="--c:${a.c}" data-open="${a.k}"><span class="head"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span><span class="name">${a.name}</span></span>
         <span class="glance">${gl[a.k]}</span><span class="mark" aria-hidden="true"></span>
-        <span class="fav ${favs.includes(a.k) ? 'on' : ''}" data-fav="${a.k}" role="button" aria-label="Pin ${a.name}">${ic(favs.includes(a.k) ? 'star' : 'star-o')}</span></button>`).join('');
+        ${favs.includes(a.k) ? `<span class="fav on" aria-label="Pinned">${ic('star')}</span>` : ''}</button>`).join('');
 }
+/* the "today" list: 3 rows a page, swipe or wait for the next page */
+let feedPage = 0, feedPages = 0, feedTouched = 0;
+document.addEventListener('scroll', e => {
+  if (e.target.id !== 'pages') return;
+  const pg = e.target, k = Math.round(pg.scrollLeft / pg.clientWidth);
+  if (k !== feedPage) { feedPage = k; $$('#feed .dots i').forEach((d, j) => d.classList.toggle('on', j === k)); }
+}, true);
+document.addEventListener('pointerdown', e => { if (e.target.closest('#pages')) feedTouched = Date.now(); }, true);
+setInterval(() => {
+  const pg = $('#pages'); if (current !== 'home' || !pg || feedPages < 2 || Date.now() - feedTouched < 8000 || document.hidden) return;
+  pg.scrollTo({ left: ((feedPage + 1) % feedPages) * pg.clientWidth, behavior: 'smooth' });
+}, 5000);
 let homeTimer;
 const drawHomeSoon = () => { clearTimeout(homeTimer); homeTimer = setTimeout(() => { if (current === 'home') drawHome(); }, 250); };
 
@@ -216,6 +233,7 @@ window.addEventListener('message', e => {
   const d = e.data || {}; if (d.nest !== 'header') return;
   const k = Object.keys(frames).find(key => frames[key].contentWindow === e.source); if (!k) return;
   pickers[k] = d; if (k === current) drawPicker(); else drawHomeSoon();
+  if (k === current) $('#s-app').classList.toggle('arcade', d.tone === 'arcade');
 });
 function open(k) {
   closeSheet();
@@ -226,6 +244,7 @@ function open(k) {
   Object.entries(frames).forEach(([key, f]) => f.classList.toggle('off', key !== k));
   $('#pill').innerHTML = `${a.name}<span class="chev">${ic('chev-down')}</span>`;
   $('#s-home').classList.add('hidden'); $('#s-app').classList.remove('hidden'); current = k;
+  $('#s-app').classList.toggle('arcade', (pickers[k] || {}).tone === 'arcade');
   drawPicker(); try { frames[k].contentWindow.postMessage({ nest: 'reset' }, '*'); } catch (e) {}
 }
 
@@ -299,9 +318,7 @@ sb.auth.getSession().then(({ data }) => { if (!data.session) { $('#boot').hidden
 
 /* ---------- taps ---------- */
 document.addEventListener('click', e => {
-  const f = e.target.closest('[data-fav]');
-  if (f) { e.stopPropagation(); const k = f.dataset.fav; favs = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k];
-    try { localStorage.setItem('hubFavs', JSON.stringify(favs)); } catch (er) {} drawHome(); toast(favs.includes(k) ? `${app(k).name} pinned` : `${app(k).name} unpinned`); return; }
+  if (held) { held = false; e.preventDefault(); return; }
   if (e.target.closest('#pinhint')) { toast('Pinned apps show first in “Where to?”'); return; }
   const o = e.target.closest('[data-open]'); if (o) { open(o.dataset.open); return; }
   const sg = e.target.closest('[data-seg]');
@@ -316,6 +333,26 @@ document.addEventListener('click', e => {
   if (e.target.closest('#scrim')) { closeSheet(); return; }
   if (e.target.closest('#bird')) { const b = $('#bird .ic'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = 'wiggle .5s'; setTimeout(() => b.style.animation = '', 600); toast(birdLine()); }
 });
+/* ---------- hold an app to pin it ---------- */
+let held = false, holdT = null, holdXY = null;
+function pin(k) {
+  favs = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k];
+  try { localStorage.setItem('hubFavs', JSON.stringify(favs)); } catch (er) {}
+  if (navigator.vibrate) navigator.vibrate(12);
+  drawHome();
+  const t = document.querySelector(`.tile[data-open="${k}"]`); if (t) t.classList.add(favs.includes(k) ? 'pinned-now' : 'unpinned-now');
+  toast(favs.includes(k) ? `${app(k).name} pinned` : `${app(k).name} unpinned`);
+}
+document.addEventListener('pointerdown', e => {
+  held = false;
+  const t = e.target.closest('.tile[data-open]'); if (!t) return;
+  holdXY = [e.clientX, e.clientY]; t.classList.add('holding');
+  holdT = setTimeout(() => { holdT = null; held = true; t.classList.remove('holding'); pin(t.dataset.open); }, 480);
+});
+const stopHold = () => { clearTimeout(holdT); holdT = null; document.querySelectorAll('.tile.holding').forEach(x => x.classList.remove('holding')); };
+document.addEventListener('pointermove', e => { if (holdT && holdXY && Math.hypot(e.clientX - holdXY[0], e.clientY - holdXY[1]) > 8) stopHold(); });
+['pointerup', 'pointercancel', 'scroll'].forEach(ev => document.addEventListener(ev, stopHold, true));
+document.addEventListener('contextmenu', e => { if (e.target.closest('.tile')) e.preventDefault(); });
 setInterval(() => { if (current === 'home') drawHome(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { drawHomeSoon(); checkVersion(); } });
 
