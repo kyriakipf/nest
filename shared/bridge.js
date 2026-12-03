@@ -22,7 +22,7 @@
     return { kind: 'none', back };
   }
   function post() {
-    const msg = { nest: 'header', ...state() }, s = JSON.stringify(msg);
+    const msg = { nest: 'header', ...state(), tone: document.documentElement.classList.contains('arcade-on') ? 'arcade' : '' }, s = JSON.stringify(msg);
     if (s !== last) { last = s; window.parent.postMessage(msg, '*'); }
   }
   let tm;
