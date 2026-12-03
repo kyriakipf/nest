@@ -104,9 +104,33 @@ function upText(m, wk) {
 
 /* ---------- views ---------- */
 const app = $('#app');
+document.documentElement.classList.add('arcade-on'); // the whole app uses the retro game look
 function render() {
   app.innerHTML = S.view === 'week' ? viewWeek() : S.view === 'us' ? viewUs() : viewRoutine();
+  document.documentElement.classList.add('arcade-on');
+  paintPixels(app);
+  const bar = app.querySelector('.xpbar2 i');
+  if (bar && S.anim) { S.anim = null; requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.to + '%'; })); }
 }
+// "+10 XP" floating up from the box you ticked
+function floatXp(rect, text, cls = '', delay = 0) {
+  setTimeout(() => { const e = document.createElement('div'); e.className = 'xpfloat ' + cls; e.textContent = text;
+    e.style.left = Math.min(rect.left + 8, innerWidth - 190) + 'px'; e.style.top = (rect.top + window.scrollY - 4) + 'px';
+    document.body.appendChild(e); setTimeout(() => e.remove(), 1400); }, delay);
+}
+function afterTick(before, on, btn) {
+  const rect = btn && btn.getBoundingClientRect(), x1 = xp(D.people.me), l0 = level(before.xp), l1 = level(x1), gain = x1 - before.xp, up = l1.n > l0.n;
+  S.anim = { from: l0.pct, to: up ? 100 : l1.n < l0.n ? 0 : l1.pct };
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+  if (rect) {
+    if (on) { floatXp(rect, '+10 XP'); if (gain > 10) floatXp(rect, '+50 PERFECT WEEK', 'gold', 350); }
+    else floatXp(rect, `${gain} XP`, 'neg');
+  }
+  if (up) setTimeout(() => { S.anim = { from: 0, to: l1.pct }; const yy = window.scrollY; render(); window.scrollTo(0, yy); celebrate(before); }, 900);
+  else if (on) setTimeout(() => celebrate(before), 500);
+}
+// the pixel font has to be there before the medals are drawn
+if (document.fonts) document.fonts.load('10px "Press Start 2P"').then(() => { document.querySelectorAll('canvas[data-px]').forEach(c => c.removeAttribute('data-done')); paintPixels(); });
 const mon = d => d.toLocaleDateString('en-GB', { month: 'short' });
 function viewWeek() {
   const p = P(), wk = addDays(monday(new Date()), S.off * 7), today = ymd(new Date());
@@ -127,10 +151,11 @@ function viewWeek() {
   return `<div class="weeknav"><button data-act="prev" aria-label="Earlier">${ic('chev-left')}</button><h1>${label}</h1>
       <button data-act="next" aria-label="Later">${ic('chev-right')}</button>${S.off ? '<button data-act="this-week" hidden></button>' : ''}</div>
     <div class="wrap"><div class="head">
-    <div class="tools"><button class="chip" data-act="us">${ic('trophy')} Trophies <span class="lvl">Lv ${lv.n}</span></button>
+    <div class="tools"><button class="chip" data-act="us">${ic('trophy')} Trophies</button>
       <button class="chip" data-act="routine">${ic('pencil')} Routine</button></div>
-    <p class="count"><span><b>${done} of ${total}</b> done</span>${st ? `<span class="streak">${ic('fire')} ${st} perfect week${st > 1 ? 's' : ''}</span>` : ''}</p>
-    <div class="bar"><i style="width:${total ? done / total * 100 : 0}%"></i></div></div>
+    <button class="lvbar" data-act="us"><span class="lvtop"><b class="pxf">LV ${two(lv.n)}</b><span class="lvname">${titleOf(lv.n)[1]}</span><span class="sp"></span>
+      ${st ? `<span class="streak">${ic('fire')} ${st}</span>` : ''}<span class="xpn">${lv.max ? 'MAX' : `${lv.into}/${lv.need} XP`}</span></span>
+      <span class="xpbar2"><i style="width:${S.anim ? S.anim.from : lv.pct}%" data-to="${S.anim ? S.anim.to : lv.pct}"></i></span></button></div>
     ${p.moves.some(live) ? days : '<p class="msg">No routine yet. Tap <b>Routine</b> to add your first move.</p>'}</div>`;
 }
 function viewRoutine() {
@@ -155,7 +180,7 @@ function stats(p, from, to) {
 function perfectIn(p, from, to) { let n = 0; for (let i = 0; i < nowNo(); i++) { const s = ymd(wkOf(i)); if (s >= from && s <= to && perfect(p, i)) n++; } return n; }
 // XP: 10 for every workout, 50 for every perfect week. Level 2 needs 100 XP, then each level needs 50 more than the last. Max level 30.
 const MAX = 30;
-function xp(p) { let n = Object.keys(p.done).length * 10; for (let i = 0; i < nowNo(); i++) if (perfect(p, i)) n += 50; return n; }
+function xp(p) { let n = Object.keys(p.done).length * 10; for (let i = 0; i <= nowNo(); i++) if (perfect(p, i)) n += 50; return n; }
 function level(x) {
   let n = 1, need = 100, base = 0; while (n < MAX && x >= base + need) { base += need; n++; need += 50; }
   return n === MAX ? { n, max: true, into: x - base, need: 0, pct: 100 } : { n, into: x - base, need, pct: Math.round((x - base) / need * 100) };
@@ -244,6 +269,35 @@ const BADGES = [
 ];
 const fmtD = d => { const x = new Date(d + 'T00:00'); return `${x.getDate()} ${mon(x)}`; };
 const earnedSet = () => { const p = progress(D.people.me, D.people.them); return BADGES.filter(b => p.at[b[0]]).map(b => b[0]); };
+/* ---------- the retro look: pixel medals drawn on tiny canvases and blown up ---------- */
+const PX = { b: ['#F7B04B', '#B5601C'], s: ['#D5E1EE', '#7D90A8'], g: ['#FFE066', '#D39A0E'], l: ['#2E3A5C', '#222C49'],
+  me: ['#C4A8F5', '#7E5CC4'], them: ['#7FD0F0', '#3E8FB0'] };
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function paintPixels(root = document) {
+  root.querySelectorAll('canvas[data-px]:not([data-done])').forEach(cv => {
+    const [icon, tier, glyph] = cv.dataset.px.split('|'), N = 28, c = cv.getContext('2d'); cv.width = cv.height = N; cv.dataset.done = 1;
+    const [hi, lo] = PX[tier] || tier.split(','), locked = tier === 'l';
+    const m = document.createElement('canvas'); m.width = m.height = N; const mc = m.getContext('2d');
+    if (glyph) { mc.font = '10px "Press Start 2P", monospace'; mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillText(glyph, N / 2 + .5, N / 2 + 1); }
+    else { mc.translate(7, 7); mc.scale(14 / 24, 14 / 24); mc.fill(new Path2D(I[icon] || '')); }
+    const mask = mc.getImageData(0, 0, N, N).data, img = c.createImageData(N, N), on = (x, y) => x >= 0 && y >= 0 && x < N && y < N && mask[(y * N + x) * 4 + 3] > 110;
+    const put = (x, y, col) => img.data.set([...hex(col), 255], (y * N + x) * 4);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dx = x + .5 - N / 2, dy = y + .5 - N / 2, r = Math.hypot(dx, dy);
+      if (r > 13.6) continue;
+      if (r > 12.6) put(x, y, '#060B19');
+      else if (r > 10.4) put(x, y, dx + dy < -6 && (x * 7 + y * 3) % 13 === 0 ? '#FFFFFF' : dx + dy < -2 ? hi : lo);
+      else if (r > 9.6) put(x, y, '#060B19');
+      else if (on(x, y)) put(x, y, locked ? '#46537A' : dy < 0 ? hi : lo);
+      else if (on(x - 1, y - 1)) put(x, y, '#070D1F');
+      else put(x, y, locked ? '#0F1730' : '#16224A');
+    }
+    c.putImageData(img, 0, 0);
+  });
+}
+const pxc = (icon, tier, glyph = '', cls = '') => `<canvas class="px ${cls}" data-px="${icon}|${tier}|${glyph}"></canvas>`;
+const blocks = (n, on, cls = '') => `<span class="blocks ${cls}">${Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</span>`;
+const two = n => String(n).padStart(2, '0');
 function viewUs() {
   const A = D.people.me, B = D.people.them, now = new Date();
   const from = ymd(new Date(now.getFullYear(), now.getMonth(), 1)), to = ymd(now);
@@ -252,41 +306,44 @@ function viewUs() {
   const duel = [['Workouts', a.sessions, b.sessions], ['Km run', a.km, b.km], ['Perfect weeks', perfectIn(A, from, to), perfectIn(B, from, to)]];
   const score = duel.reduce((s, [, x, y]) => s + (x > y ? 1 : x < y ? -1 : 0), 0);
   const lead = score > 0 ? 'me' : score < 0 ? 'them' : '';
-  const player = (p, l, k, st) => { const t = titleOf(l.n); return `<div class="pl ${lead === k ? 'lead' : ''}">${lead === k ? `<span class="crown">${ic('crown')}</span>` : ''}
-      <span class="av" style="--ring:${ring(t[2])}"><span>${esc(p.name[0])}</span></span><b>${k === 'me' ? 'You' : esc(p.name)}</b>
-      <span class="lv">Level ${l.n} · ${t[1]}</span><span class="xpbar"><i style="width:${l.pct}%"></i></span><span class="xpn">${l.max ? 'Max level' : `${l.into} / ${l.need} XP`}</span>
-      ${st ? `<span class="st">${ic('fire')} ${st}</span>` : ''}</div>`; };
-  const vs = ([l, x, y]) => { const t = x + y || 1; return `<div class="duel"><div class="dl"><b class="${x > y ? 'win' : ''}">${num(x)}</b><span>${l}</span><b class="${y > x ? 'win' : ''}">${num(y)}</b></div>
-      <div class="tug"><i class="me" style="width:${x / t * 100}%"></i><i class="them" style="width:${y / t * 100}%"></i></div></div>`; };
+  const player = (p, l, k, st) => { const t = titleOf(l.n), col = t[2] === 'rainbow' ? '#FF7AB6,#7E5CC4' : t[2] + ',' + t[2];
+    return `<div class="pl ${k} ${lead === k ? 'lead' : ''}">${lead === k ? `<span class="crown">${pxc('crown', 'g', '', 'mini')}</span>` : ''}
+      ${pxc('', col, esc(p.name[0]).toUpperCase(), 'avatar ' + k)}<b>${k === 'me' ? 'You' : esc(p.name)}</b>
+      <span class="mono">LV ${two(l.n)} · ${t[1].toUpperCase()}</span>${blocks(10, Math.round(l.pct / 10), k)}
+      <span class="mono dim">${l.max ? 'MAX LEVEL' : `${l.into}/${l.need} XP`}</span>${st ? `<span class="mono fire">${ic('fire')} ${st}</span>` : ''}</div>`; };
+  const vs = ([l, x, y]) => { const t = x + y, n = t ? Math.round(x / t * 16) : 8;
+    return `<div class="duel"><div class="dl"><b class="${x > y ? 'win' : ''}">${num(x)}</b><span class="mono">${l.toUpperCase()}</span><b class="${y > x ? 'win' : ''}">${num(y)}</b></div>
+      <span class="blocks tug">${Array.from({ length: 16 }, (_, i) => `<i class="${i < n ? 'me' : 'them'}"></i>`).join('')}</span></div>`; };
   const bet = D.bet && D.bet.month === to.slice(0, 7) && D.bet.text;
-  const medal = ([k, name, , icon, tier, key, goal, , secret]) => {
+  const node = ([k, name, , icon, tier, key, goal, , secret]) => {
     const d = pa.at[k], o = pb.at[k];
-    if (secret && !d && !o) return `<button class="medal locked secret" data-badge="${k}"><span class="disc">?</span><b>Secret</b></button>`;
-    const first = d && (!o || d <= o), pct = Math.min(100, Math.round(pa.now[key] / goal * 100));
-    return `<button class="medal ${d ? 'won t-' + tier : 'locked'}" data-badge="${k}">
-      <span class="disc">${ic(icon)}${first ? `<span class="first">${ic('crown')}</span>` : ''}</span><b>${name}</b>
-      ${d ? `<small>${fmtD(d)}</small>` : `<span class="prog"><i style="width:${pct}%"></i></span>`}
-      ${o ? `<span class="rv" title="${esc(B.name)} has it">${esc(B.name[0])}</span>` : ''}</button>`;
+    if (secret && !d && !o) return `<button class="node locked" data-badge="${k}"><span class="tick"></span>${pxc('', 'l', '?')}
+      <span class="nt"><b>Secret</b><span class="mono">??? · KEEP TRAINING</span></span></button>`;
+    const first = d && o && d <= o, pct = Math.min(100, Math.round(pa.now[key] / goal * 100));
+    return `<button class="node ${d ? 'won' : 'locked'}" data-badge="${k}"><span class="tick">${d ? ic('check') : ''}</span>${pxc(icon, d ? tier : 'l')}
+      <span class="nt"><b>${name}${o ? `<span class="rv">${esc(B.name[0])}</span>` : ''}</b>
+      <span class="mono">${d ? `${TIERS[tier].toUpperCase()} · ${fmtD(d).toUpperCase()}${first ? ' · FIRST!' : ''}` : `${TIERS[tier].toUpperCase()} · ${num(Math.round(pa.now[key] * 10) / 10)}/${num(goal)}`}</span>
+      ${d ? '' : blocks(10, Math.round(pct / 10), 'me small')}</span></button>`;
   };
   const got = BADGES.filter(x => pa.at[x[0]]).length;
   return `<div class="toprow"><button data-act="back" aria-label="Back">${ic('chev-left')}</button><h1>Trophies</h1></div>
-    <div class="wrap">
-      <div class="players">${player(A, la, 'me', streak(A))}<span class="vs">vs</span>${player(B, lb, 'them', streak(B))}</div>
-      <h2 class="lbl">${now.toLocaleDateString('en-GB', { month: 'long' })} duel <span class="lead-txt">${lead === 'me' ? 'You lead' : lead ? `${esc(B.name)} leads` : 'All square'}</span></h2>
-      <div class="card"><button class="bet" data-act="bet">${ic('swords')}<span>${bet ? `<b>The bet:</b> ${esc(bet)}` : 'Set a bet for this month'}</span></button>${duel.map(vs).join('')}</div>
-      <h2 class="lbl">Badges <span class="lead-txt muted">${got} of ${BADGES.length}</span></h2>
-      <div class="medals">${[...BADGES.filter(x => pa.at[x[0]]), ...BADGES.filter(x => !pa.at[x[0]])].map(medal).join('')}</div>
+    <div class="arcade">
+      <div class="players">${player(A, la, 'me', streak(A))}<span class="vs">VS</span>${player(B, lb, 'them', streak(B))}</div>
+      <h2 class="ah">${now.toLocaleDateString('en-GB', { month: 'long' }).toUpperCase()} DUEL <span>${lead === 'me' ? 'YOU LEAD' : lead ? `${esc(B.name).toUpperCase()} LEADS` : 'ALL SQUARE'}</span></h2>
+      <div class="abox"><button class="bet" data-act="bet"><span class="mono">&gt; THE BET:</span> ${bet ? esc(bet) : '<span class="dim">tap to set one</span>'}</button>${duel.map(vs).join('')}</div>
+      <h2 class="ah">BADGES <span>${got}/${BADGES.length}</span></h2>
+      <div class="path">${[...BADGES.filter(x => pa.at[x[0]]), ...BADGES.filter(x => !pa.at[x[0]])].map(node).join('')}</div>
     </div>`;
 }
 function badgeSheet(k) {
   const x = BADGES.find(b => b[0] === k); if (!x) return;
   const [, name, desc, icon, tier, key, goal, , secret] = x, A = D.people.me, B = D.people.them, pa = progress(A, B), pb = progress(B, A);
-  if (secret && !pa.at[k] && !pb.at[k]) return openSheet(`<div class="bsheet locked"><span class="disc big">?</span><h2>Secret badge</h2><p class="muted">Nobody has found this one yet.</p></div>`);
-  const line = (who, p) => { const d = p.at[k]; return `<div class="sr2"><span>${who}</span>${d ? `<b>${ic('check')} ${fmtD(d)}</b>` : secret ? '<span class="muted">Not yet</span>' : `<span class="muted">${num(Math.round(p.now[key] * 10) / 10)} / ${num(goal)}</span>`}</div>`; };
+  if (secret && !pa.at[k] && !pb.at[k]) return openSheet(`<div class="bsheet">${pxc('', 'l', '?', 'big')}<h2>Secret badge</h2><p class="mono dim">NOBODY HAS FOUND THIS ONE YET</p></div>`, true);
+  const line = (who, p) => { const d = p.at[k]; return `<div class="sr2"><span>${who}</span>${d ? `<b>${ic('check')} ${fmtD(d)}</b>` : secret ? '<span class="mono dim">NOT YET</span>' : `<span class="mono dim">${num(Math.round(p.now[key] * 10) / 10)}/${num(goal)}</span>`}</div>`; };
   const da = pa.at[k], db = pb.at[k], first = da && db ? (da <= db ? 'You got it first' : `${esc(B.name)} got it first`) : '';
-  openSheet(`<div class="bsheet ${da ? 'won t-' + tier : 'locked'}"><span class="disc big">${ic(icon)}</span><h2>${name}</h2>
-    <p class="muted">${desc} · ${TIERS[tier]}</p>${first ? `<p class="firstline">${ic('crown')} ${first}</p>` : ''}
-    <div class="card">${line('You', pa)}${line(esc(B.name), pb)}</div></div>`);
+  openSheet(`<div class="bsheet">${pxc(icon, da ? tier : 'l', '', 'big')}<h2>${name}</h2>
+    <p class="mono dim">${desc.toUpperCase()} · ${TIERS[tier].toUpperCase()}</p>${first ? `<p class="mono gold">${ic('crown')} ${first.toUpperCase()}</p>` : ''}
+    <div class="abox">${line('You', pa)}${line(esc(B.name), pb)}</div></div>`, true);
 }
 const TIERS = { b: 'Bronze', s: 'Silver', g: 'Gold' };
 function betSheet() {
@@ -303,11 +360,11 @@ function celebrate(before) {
   const up = lv > before.lvl, t = titleOf(lv), newTitle = up && t[0] === lv;
   if (!up && !fresh.length) return;
   const b = fresh.length && BADGES.find(x => x[0] === fresh[0]);
-  const conf = Array.from({ length: 18 }, (_, i) => `<i style="--x:${Math.round(Math.random() * 100)}%;--d:${(Math.random() * .6).toFixed(2)}s;--c:${['#7E5CC4', '#F2B544', '#E07A2E', '#3E8FB0', '#5CB87A'][i % 5]}"></i>`).join('');
-  openSheet(`<div class="party">${conf}</div><div class="bsheet ${b && !up ? 'won t-' + b[4] : 'won lvup'}">
-    ${up ? `<span class="disc big">${lv}</span><h2>Level ${lv}!</h2>${newTitle ? `<p class="firstline">New title: ${t[1]}</p>` : ''}${b ? `<p class="muted">And a badge: ${b[1]}</p>` : ''}`
-      : `<span class="disc big">${ic(b[3])}</span><h2>${b[1]}</h2><p class="muted">${b[2]}</p>`}
-    <button class="btn" data-act="closesheet">Nice!</button></div>`);
+  const conf = Array.from({ length: 22 }, (_, i) => `<i style="--x:${Math.round(Math.random() * 100)}%;--d:${(Math.random() * .6).toFixed(2)}s;--c:${['#C4A8F5', '#FFE066', '#F7B04B', '#7FD0F0', '#7EE08A'][i % 5]}"></i>`).join('');
+  openSheet(`<div class="party">${conf}</div><div class="bsheet">
+    ${up ? `${pxc('', 'me', String(lv), 'big')}<h2 class="pixel">LEVEL UP!</h2><p class="mono">YOU REACHED LEVEL ${two(lv)}</p>${newTitle ? `<p class="mono gold">NEW TITLE: ${t[1].toUpperCase()}</p>` : ''}${b ? `<p class="mono dim">+ BADGE: ${b[1].toUpperCase()}</p>` : ''}`
+      : `${pxc(b[3], b[4], '', 'big')}<h2 class="pixel">BADGE GET!</h2><p class="mono">${b[1].toUpperCase()}</p><p class="mono dim">${b[2].toUpperCase()}</p>`}
+    <button class="pbtn" data-act="closesheet">NICE!</button></div>`, true);
 }
 
 /* ---------- add / edit a move ---------- */
@@ -358,7 +415,7 @@ function form(m) {
       .then(async ({ error }) => { if (error) { el.querySelector('.btn').disabled = false; return toast('Could not save'); } closeSheet(); await load(); toast('Saved'); });
   };
 }
-function openSheet(html) { $('#sheet').innerHTML = '<div class="grab"></div>' + html; $('#sheet-wrap').hidden = false; requestAnimationFrame(() => $('#sheet-wrap').classList.add('on')); }
+function openSheet(html, retro) { const sh = $('#sheet'); sh.innerHTML = '<div class="grab"></div>' + html; sh.classList.add('retro'); paintPixels(sh); $('#sheet-wrap').hidden = false; requestAnimationFrame(() => $('#sheet-wrap').classList.add('on')); }
 function closeSheet() { $('#sheet-wrap').classList.remove('on'); setTimeout(() => { $('#sheet-wrap').hidden = true; }, 200); }
 let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(tt); tt = setTimeout(() => e.hidden = true, 1800); }
 
@@ -382,10 +439,10 @@ document.addEventListener('click', e => {
 });
 async function tick(k) {
   const dn = D.people.me.done, [day, move_id] = k.split('|'), on = !dn[k];
-  const before = { lvl: level(xp(D.people.me)).n, badges: earnedSet() };
+  const before = { lvl: level(xp(D.people.me)).n, badges: earnedSet(), xp: xp(D.people.me) };
   if (on) dn[k] = 1; else delete dn[k];
   if (navigator.vibrate) navigator.vibrate(8);
-  const y = window.scrollY; render(); window.scrollTo(0, y); if (on) celebrate(before);
+  afterTick(before, on, document.querySelector(`[data-tick="${k}"]`));
   const { error } = on ? await sb.from('workouts_done').insert({ household_id: S.hid, user_id: S.user.id, move_id, day })
     : await sb.from('workouts_done').delete().eq('move_id', move_id).eq('day', day);
   if (error && !/duplicate/i.test(error.message || '')) { if (on) delete dn[k]; else dn[k] = 1; render(); toast('Could not save'); }
