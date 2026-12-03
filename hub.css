@@ -154,3 +154,4 @@ html,body,.phone,.screen,.abar,#s-app,.boot{background:var(--bg)}
 .picker .pk-back{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:19px;color:var(--muted)}
 .picker .sg.act{background:var(--ink);color:var(--on-ink);gap:4px}
 .picker .sg.act .ic{font-size:15px}
+:root{--wk:#7E5CC4;--wk-t:#EEE8F8}:root[data-theme=dark]{--wk:#A98BE6;--wk-t:#2E2640}
