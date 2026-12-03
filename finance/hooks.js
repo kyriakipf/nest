@@ -42,8 +42,7 @@ if (typeof savingForm === 'function') {
     const b = s.bonus || '';
     const seg = `<div class="bonuspick"><div class="muted">Where is it from?</div>
       <div class="seg"><label><input type="radio" name="bonus" value="" ${b ? '' : 'checked'}><span>Pay</span></label>
-      ${Object.entries(BONUS).map(([k, [icon, name]]) => `<label><input type="radio" name="bonus" value="${k}" ${b === k ? 'checked' : ''}><span>${ic(icon, 14)} ${name}</span></label>`).join('')}</div>
-      <small class="muted">A bonus goes into the account but doesn't count toward this pay period's savings budget.</small></div>`;
+      ${Object.entries(BONUS).map(([k, [icon, name]]) => `<label><input type="radio" name="bonus" value="${k}" ${b === k ? 'checked' : ''}><span>${ic(icon, 14)} ${name}</span></label>`).join('')}</div></div>`;
     return formBase(s, kind).replace('<input class="amount', seg + '<input class="amount');
   };
 }

@@ -22,5 +22,4 @@ input.switch:checked{background:var(--brand)!important}
 .statline .neg{color:var(--bad)}.statline .pos{color:var(--ok)}
 .bonuspick{display:flex;flex-direction:column;gap:6px}
 .bonuspick .seg span{padding:9px 4px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:3px}
-.bonuspick small{font-size:12px;line-height:1.35}
 form:has(input[name=kind][value=out]:checked) .bonuspick{display:none}
