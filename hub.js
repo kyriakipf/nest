@@ -1,10 +1,11 @@
-/* Nest — the household hub: sign-in, home screen, and the apps (Finance, Pets) */
+/* Nest — the household hub: sign-in, home screen, and the apps */
 (() => {
 'use strict';
 const CFG = window.NEST_CONFIG;
 const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 const VERSION = (() => { try { return localStorage.getItem('appVersion') || '0'; } catch (e) { return '0'; } })();
 const I = window.NEST_ICONS || {};
+I.dumbbell = I.dumbbell || 'M20.57 14.86 22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z';
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n] || ''}"/></svg>`;
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -20,6 +21,7 @@ const APPS = [
   { k: 'groceries', name: 'Groceries', icon: 'cart', c: 'var(--gro)', tint: 'var(--gro-t)', src: 'groceries/index.html' },
   // Travel is still being built: only these accounts see it, everyone else sees "Hatching soon"
   { k: 'travel', name: 'Travel', icon: 'plane', c: 'var(--trv)', tint: 'var(--trv-t)', src: 'travel/index.html', beta: ['kyriaki.pf@gmail.com'] },
+  { k: 'workouts', name: 'Workouts', icon: 'dumbbell', c: 'var(--wk)', tint: 'var(--wk-t)', src: 'workouts/index.html' },
 ];
 const app = k => APPS.find(a => a.k === k);
 const isSoon = a => !!a.soon || (!!a.beta && !a.beta.includes(((user && user.email) || '').toLowerCase()));
@@ -107,6 +109,15 @@ function travelInfo() {
   return { items, glance: `<b>${esc(name)}</b> ${whenTxt}` };
 }
 
+function workoutsInfo() {
+  const w = appState('workouts'), W = w && w.__wk;
+  if (!W || !W.S.loaded) return { items: [], glance: 'Waking up…' };
+  const list = W.today(), left = list.filter(m => !m.done);
+  if (!list.length) return { items: [], glance: '<b>Rest day</b>' };
+  const items = left.length ? [{ app: 'workouts', icon: 'dumbbell', t: `${left.length} move${left.length > 1 ? 's' : ''} left today`, s: left.map(m => `${m.name} ${m.what}`).join(', ') }] : [];
+  return { items, glance: left.length ? `<b>${list.length - left.length} of ${list.length}</b> done today` : '<b>All done</b> today' };
+}
+
 /* ---------- the bird's little remarks ---------- */
 const GENERAL = ['Tweet!', 'Chirp chirp', 'Everything’s cosy in here', 'Home sweet nest', 'I’d make you tea if I had hands',
   'Small bird, big plans', 'Saving up for that house!',
@@ -155,8 +166,8 @@ function drawHome() {
   if (!user) return;
   const h = new Date().getHours();
   $('#greet').textContent = h < 5 ? 'Still up?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  const p = petsInfo(), f = financeInfo(), g = groceriesInfo(), tr = isSoon(app('travel')) ? { items: [], glance: '' } : travelInfo();
-  const all = [...p.items, ...f.items, ...g.items, ...tr.items], byUrgency = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0);
+  const p = petsInfo(), f = financeInfo(), g = groceriesInfo(), tr = isSoon(app('travel')) ? { items: [], glance: '' } : travelInfo(), wo = workoutsInfo();
+  const all = [...p.items, ...f.items, ...g.items, ...tr.items, ...wo.items], byUrgency = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0);
   // up to 5 rows, but every app with something to say gets at least one of them
   const sorted = [...all].sort(byUrgency);
   const seen = new Map(); sorted.forEach(i => { if (!seen.has(i.app)) seen.set(i.app, i); });
@@ -167,7 +178,7 @@ function drawHome() {
   $('#feed').innerHTML = items.length ? items.map(i => { const a = app(i.app); return `<button class="trow ${i.urgent ? 'urgent' : ''}" data-open="${i.app}">
       <span class="dot" style="background:${a.tint};color:${a.c}">${ic(i.icon)}</span><span><div class="t">${esc(i.t)}</div><div class="s">${a.name} · ${esc(i.s)}</div></span><span class="go">${ic('chev-right')}</span></button>`; }).join('')
     : `<div class="calm"><span class="dot">${ic('leaf')}</span>Nothing needs you right now. Put the kettle on.</div>`;
-  const gl = { pets: p.glance, finance: f.glance, groceries: g.glance, travel: tr.glance };
+  const gl = { pets: p.glance, finance: f.glance, groceries: g.glance, travel: tr.glance, workouts: wo.glance };
   $('#grid').innerHTML = APPS.map(a => isSoon(a)
     ? `<div class="tile soon"><span class="head"><span class="blob">${ic(a.icon)}</span><span class="name">${a.name}</span></span><span class="egg">Hatching soon</span></div>`
     : `<button class="tile" style="--c:${a.c}" data-open="${a.k}"><span class="head"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span><span class="name">${a.name}</span></span>
