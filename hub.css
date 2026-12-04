@@ -175,3 +175,22 @@ html,body,.phone,.screen,.abar,#s-app,.boot{background:var(--bg)}
 #s-app.arcade .picker.isseg{background:none;border:0;box-shadow:none;padding:0;gap:10px}
 #s-app.arcade .picker.isseg .pk-back{width:38px;height:38px;background:#111B38;border:2px solid #22305A;box-shadow:3px 3px 0 #060B19}
 #s-app.arcade .picker.isseg .sg.act{height:38px;padding:0 12px;box-shadow:3px 3px 0 #060B19}
+.picker .sg{white-space:nowrap;gap:5px}.picker .sg .cnt{font-style:normal;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--trv,#2E9C94);color:#fff;font-size:10.5px;font-weight:800;display:inline-grid;place-items:center}.picker.isseg .sg{padding:0 11px}
+/* Travel asks for a ticket-style top bar */
+#s-app.ticket .picker{border-radius:6px;padding:3px;gap:0;box-shadow:none;border:1.5px solid var(--line);background:var(--card)}
+#s-app.ticket .picker .sg,#s-app.ticket .picker .pl{font-family:'Space Mono',ui-monospace,monospace;font-weight:700;font-size:11px;letter-spacing:.1em;text-transform:uppercase;border-radius:4px;padding:0 10px}
+#s-app.ticket .picker .sg+.sg{position:relative}
+#s-app.ticket .picker .sg+.sg::before{content:"";position:absolute;left:0;top:6px;bottom:6px;border-left:1.5px dashed var(--line)}
+#s-app.ticket .picker .sg.on::before,#s-app.ticket .picker .sg.on+.sg::before{display:none}
+#s-app.ticket .picker .sg.on{background:var(--ink);color:var(--on-ink)}
+#s-app.ticket .picker .sg .cnt{border-radius:3px;font-family:'Space Mono',ui-monospace,monospace;letter-spacing:0}
+#s-app.ticket .picker.isseg{border:0;background:none;padding:0;gap:8px}
+#s-app.ticket .picker.isseg .pk-back{width:36px;height:36px;border-radius:6px;background:var(--card);border:1.5px solid var(--line);color:var(--ink)}
+#s-app.ticket .picker.isseg .pk-back+.sg,#s-app.ticket .picker.isseg>.sg:first-child{margin-left:0}
+#s-app.ticket .picker.isseg .sg{height:34px;padding:0 8px;letter-spacing:.06em}
+#s-app.ticket .picker.isseg .sg.on{background:var(--ink);color:var(--on-ink)}
+#s-app.ticket .picker.isseg .pk-back~.sg:not(.act){background:var(--card)}
+#s-app.ticket .picker.isseg .pk-back~.sg.on{background:var(--ink)}
+#s-app.ticket .picker.isseg{gap:0}#s-app.ticket .picker.isseg .pk-back{margin-right:8px}
+#s-app.ticket .picker.isseg .pk-back+.sg{border-radius:6px 0 0 6px}#s-app.ticket .picker.isseg .sg:last-child{border-radius:0 6px 6px 0}
+#s-app.ticket .picker .sg.act{height:36px;border-radius:6px;background:var(--ink);color:var(--on-ink);border:0}
