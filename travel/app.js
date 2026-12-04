@@ -296,7 +296,7 @@ async function drawMap(list) {
   try { await loadLeaflet(); } catch (e) { el.innerHTML = '<p class="free" style="padding:40px 16px;text-align:center">THE MAP COULDN’T LOAD. CHECK YOUR CONNECTION.</p>'; return; }
   if (!$('#tmap')) return;
   const map = S.map = L.map(el, { zoomControl: false, attributionControl: true });
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
   const pts = [], count = () => { const c = $('#mapcount'); if (c) c.innerHTML = `<span>${pts.length} / ${list.length} ON THE MAP</span>`; };
   const nm = i => i.kind === 'stay' ? (i.data.name || i.title) : i.title;
   const pin = (p, ll) => {
