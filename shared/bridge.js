@@ -16,13 +16,13 @@
     }
     const back = !!(CFG.back && document.querySelector(CFG.back));
     const G = CFG.seg, g = G && document.querySelector(G.root);
-    if (g) return { kind: 'seg', back, options: [...g.querySelectorAll(G.option)].map(o => ({ label: o.textContent.trim(), on: G.isOn(o) })) };
+    if (g) return { kind: 'seg', back, options: [...g.querySelectorAll(G.option)].map(o => ({ label: (o.dataset.label || o.textContent).trim(), count: o.dataset.count || '', on: G.isOn(o) })) };
     const A = CFG.action, a = A && document.querySelector(A.root);
     if (a) return { kind: 'action', back, label: A.label };
     return { kind: 'none', back };
   }
   function post() {
-    const msg = { nest: 'header', ...state(), tone: document.documentElement.classList.contains('arcade-on') ? 'arcade' : '' }, s = JSON.stringify(msg);
+    const msg = { nest: 'header', ...state(), tone: document.documentElement.classList.contains('arcade-on') ? 'arcade' : document.documentElement.classList.contains('ticket-on') ? 'ticket' : '' }, s = JSON.stringify(msg);
     if (s !== last) { last = s; window.parent.postMessage(msg, '*'); }
   }
   let tm;
