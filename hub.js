@@ -19,8 +19,7 @@ const APPS = [
   { k: 'finance', name: 'Finance', icon: 'wallet', c: 'var(--fin)', tint: 'var(--fin-t)', src: 'finance/index.html' },
   { k: 'pets', name: 'Pets', icon: 'paw', c: 'var(--pet)', tint: 'var(--pet-t)', src: 'pets/index.html' },
   { k: 'groceries', name: 'Groceries', icon: 'cart', c: 'var(--gro)', tint: 'var(--gro-t)', src: 'groceries/index.html' },
-  // Travel is still being built: only these accounts see it, everyone else sees "Hatching soon"
-  { k: 'travel', name: 'Travel', icon: 'plane', c: 'var(--trv)', tint: 'var(--trv-t)', src: 'travel/index.html', beta: ['kyriaki.pf@gmail.com'] },
+  { k: 'travel', name: 'Travel', icon: 'plane', c: 'var(--trv)', tint: 'var(--trv-t)', src: 'travel/index.html' },
   { k: 'workouts', name: 'Workouts', icon: 'dumbbell', c: 'var(--wk)', tint: 'var(--wk-t)', src: 'workouts/index.html' },
 ];
 const app = k => APPS.find(a => a.k === k);
@@ -126,7 +125,7 @@ let lastLine = '';
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function birdContext() {
   const out = [], now = new Date(), h = now.getHours(), dow = now.getDay(), t = ymd();
-  const p = petsInfo(), f = financeInfo(), P = p.D;
+  const p = petsInfo(), P = p.D;
   if (P) {
     const nm = id => (P.cats.find(c => c.id === id) || {}).name;
     const due = p.items.find(i => /meal is due/.test(i.t));
@@ -141,18 +140,11 @@ function birdContext() {
     const vet = p.items.find(i => /^Vet:/.test(i.t)); if (vet) out.push(/today|tomorrow/.test(vet.t) ? 'Vet trip coming up. Hide the carrier!' : 'A vet visit is on the calendar');
     const puke = P.events.find(e => e.kind === 'vomit' && ymd(new Date(e.at)) === t); if (puke) out.push(`Rough day for ${nm(puke.cat_id)}. Extra cuddles?`);
   }
-  if (f.rest != null) {
-    const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), left = dim - now.getDate();
-    const overCat = f.items.find(i => /over budget/.test(i.t)); if (overCat) out.push(`${overCat.t.split(':')[0]} went a bit wild this month`, 'That’s a five-star spending spree');
-    const bill = f.items.find(i => /bill to log/.test(i.t)); if (bill) out.push(`The ${bill.t.replace(' bill to log', '').toLowerCase()} bill is waiting for you`);
-    if (left <= 4) out.push('Almost a new month. Hang in there');
-    if (f.rest > 0 && now.getDate() > 20) out.push('Look at you, still under budget', 'Lucia and Jason would be proud of this budget');
-  }
   if (h >= 5 && h < 10) out.push('Coffee first, then cats');
   if (h >= 23 || h < 5) out.push('The nest is sleeping. Shh…', 'Wasted? No, just sleepy', 'One more mission, then bed');
   if (dow === 5) out.push('Happy Friday!');
   if (dow === 0 || dow === 6) out.push('Lazy weekend vibes', 'Weekend plan: Leonida and cat naps');
-  if (!p.items.some(i => i.urgent) && !f.items.some(i => i.urgent)) out.push('All quiet in the nest', 'Nothing to do. Put your feet up');
+  if (!p.items.some(i => i.urgent)) out.push('All quiet in the nest', 'Nothing to do. Put your feet up');
   return out;
 }
 function birdLine() {
@@ -167,7 +159,8 @@ function drawHome() {
   const h = new Date().getHours();
   $('#greet').textContent = h < 5 ? 'Still up?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const p = petsInfo(), f = financeInfo(), g = groceriesInfo(), tr = isSoon(app('travel')) ? { items: [], glance: '' } : travelInfo(), wo = workoutsInfo();
-  const all = [...p.items, ...f.items, ...g.items, ...tr.items, ...wo.items], byUrgency = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0);
+  // money stays inside Finance: no budget rows or numbers on the home screen
+  const all = [...p.items, ...g.items, ...tr.items, ...wo.items], byUrgency = (a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0);
   // urgent first; every app with something to say gets a row early on. Shown 3 at a time.
   const sorted = [...all].sort(byUrgency);
   const seen = new Map(); sorted.forEach(i => { if (!seen.has(i.app)) seen.set(i.app, i); });
@@ -183,7 +176,7 @@ function drawHome() {
       ${pages.length > 1 ? `<div class="dots">${pages.map((_, k) => `<i class="${k === feedPage ? 'on' : ''}"></i>`).join('')}</div>` : ''}`
     : `<div class="calm"><span class="dot">${ic('leaf')}</span>Nothing needs you right now. Put the kettle on.</div>`;
   const pg = $('#pages'); if (pg && feedPage) pg.scrollLeft = feedPage * pg.clientWidth;
-  const gl = { pets: p.glance, finance: f.glance, groceries: g.glance, travel: tr.glance, workouts: wo.glance };
+  const gl = { pets: p.glance, finance: '', groceries: g.glance, travel: tr.glance, workouts: wo.glance };
   $('#grid').innerHTML = APPS.map(a => isSoon(a)
     ? `<div class="tile soon"><span class="head"><span class="blob">${ic(a.icon)}</span><span class="name">${a.name}</span></span><span class="egg">Hatching soon</span></div>`
     : `<button class="tile" style="--c:${a.c}" data-open="${a.k}"><span class="head"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span><span class="name">${a.name}</span></span>
@@ -223,7 +216,7 @@ function drawPicker() {
   el.classList.toggle('isseg', p.kind !== 'picker');
   const back = p.back ? `<button class="pk-back" data-bridge="back" aria-label="Back">${ic('chev-left')}</button>` : '';
   if (p.kind === 'action') { el.innerHTML = back + `<button class="sg act" data-bridge="action">${ic('plus')} ${esc(p.label)}</button>`; return; }
-  if (p.kind === 'seg') { el.innerHTML = back + p.options.map((o, i) => `<button class="sg ${o.on ? 'on' : ''}" data-seg="${i}">${esc(o.label)}</button>`).join(''); return; }
+  if (p.kind === 'seg') { el.innerHTML = back + p.options.map((o, i) => `<button class="sg ${o.on ? 'on' : ''}" data-seg="${i}">${esc(o.label)}${o.count ? `<i class="cnt">${esc(o.count)}</i>` : ''}</button>`).join(''); return; }
   if (p.kind === 'none') { el.innerHTML = back; return; }
   el.innerHTML = `<button data-pick="prev" ${p.prev ? '' : 'disabled'} aria-label="Earlier">${ic('chev-left')}</button>
     <button class="pl ${p.today ? 'jump' : ''}" data-pick="today" ${p.today ? 'aria-label="Back to today"' : 'disabled style="opacity:1"'}>${esc(p.label)}</button>
@@ -233,7 +226,7 @@ window.addEventListener('message', e => {
   const d = e.data || {}; if (d.nest !== 'header') return;
   const k = Object.keys(frames).find(key => frames[key].contentWindow === e.source); if (!k) return;
   pickers[k] = d; if (k === current) drawPicker(); else drawHomeSoon();
-  if (k === current) $('#s-app').classList.toggle('arcade', d.tone === 'arcade');
+  if (k === current) { $('#s-app').classList.toggle('arcade', d.tone === 'arcade'); $('#s-app').classList.toggle('ticket', d.tone === 'ticket'); }
 });
 function open(k) {
   closeSheet();
@@ -244,7 +237,7 @@ function open(k) {
   Object.entries(frames).forEach(([key, f]) => f.classList.toggle('off', key !== k));
   $('#pill').innerHTML = `${a.name}<span class="chev">${ic('chev-down')}</span>`;
   $('#s-home').classList.add('hidden'); $('#s-app').classList.remove('hidden'); current = k;
-  $('#s-app').classList.toggle('arcade', (pickers[k] || {}).tone === 'arcade');
+  $('#s-app').classList.toggle('arcade', (pickers[k] || {}).tone === 'arcade'); $('#s-app').classList.toggle('ticket', (pickers[k] || {}).tone === 'ticket');
   drawPicker(); try { frames[k].contentWindow.postMessage({ nest: 'reset' }, '*'); } catch (e) {}
 }
 
