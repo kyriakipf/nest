@@ -120,6 +120,7 @@ const when = t => { const a = daysTo(t.start_date), b = daysTo(t.end_date || t.s
 /* ---------- views ---------- */
 function render() {
   const app = $('#app');
+  if (S.map) { try { S.map.remove(); } catch (e) {} S.map = null; }
   if (!S.loaded) { app.innerHTML = ''; return; }
   if (!S.trip || !trip()) { S.trip = null; app.innerHTML = listView(); return; }
   app.innerHTML = tripView();
@@ -157,11 +158,11 @@ function listView() {
 
 function tripView() {
   const t = trip(), st = tripStats(t);
-  const tabs = [['plan', 'Plan'], ['todo', `To do${st.toBook + st.open ? ` · ${st.toBook + st.open}` : ''}`], ['places', 'Places']];
+  const tabs = [['plan', 'Plan'], ['todo', 'To do', st.toBook + st.open], ['places', 'Places']];
   return `<div class="wrap">
     <div class="toprow"><button class="back" data-act="back">${ic('back')} Trips</button></div>
     ${pass(t, true)}
-    <div class="tabs">${tabs.map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
+    <div class="tabs">${tabs.map(([k, l, n]) => `<button class="${S.tab === k ? 'on' : ''}" data-tab="${k}" data-label="${l}" data-count="${n || ''}">${l}${n ? `<span class="cnt">${n}</span>` : ''}</button>`).join('')}</div>
     ${S.tab === 'plan' ? planView(t) : S.tab === 'todo' ? todoView(t, st) : placesView(t)}
   </div>`;
 }
@@ -174,18 +175,23 @@ function planView(t) {
     ${p.segments.map((s, k) => `<span class="hop">${ic(k ? 'arrow' : 'plane')}</span><button class="stop" data-seg="${k}"><b>${esc(cityOnly(s.city))}</b><small>${s.nights}${ic('moon')}</small></button>`).join('')}
     <span class="hop">${ic('plane')}</span><span class="stop home">${ic('home')}<b>${esc(cityOnly(t.from_city))}</b></span>
   </div>`;
-  return strip + ds.map(d => {
+  // the whole trip as one printed itinerary: days separated by tear lines
+  return strip + `<div class="itin">${ds.map((d, k) => {
     const on = it.filter(i => onDay(i, d.date)).sort((a, b) => (startUTC(a) || 0) - (startUTC(b) || 0));
     const head = d.last ? `${ic('flag')} Home to ${esc(cityOnly(t.from_city))}` : d.arrive ? `${ic(d.n === 1 ? 'plane' : 'arrow')} To ${esc(cityOnly(d.city))}` : esc(cityOnly(d.city));
-    return `<div class="day ${daysTo(d.date) === 0 ? 'today' : ''}">
-      <div class="dayhead"><span class="dn">${d.n}</span><span class="dd"><b>${head}</b><small>${fmtDay(d.date)}</small></span>
-        ${d.last ? '' : `<button class="daymenu" data-day="${d.date}" aria-label="Change this day">${ic('dots')}</button>`}</div>
+    return `${k ? '<div class="tear"></div>' : ''}<section class="iday ${daysTo(d.date) === 0 ? 'today' : ''}">
+      <div class="dayhead"><span class="dd"><span class="dlab">DAY ${String(d.n).padStart(2, '0')} · ${esc(fmtDay(d.date).toUpperCase())}${daysTo(d.date) === 0 ? ' · TODAY' : ''}</span><b>${head}</b></span>
+        <button class="dayadd" data-addday="${d.date}" aria-label="Add to this day">${ic('plus')}</button></div>
       ${d.daytrip.map(c => `<div class="dtrip">${ic('daytrip')} Day trip to <b>${esc(cityOnly(c))}</b><button class="x" data-rmdt="${d.date}|${esc(c)}" aria-label="Remove day trip">${ic('close')}</button></div>`).join('')}
-      ${on.map(i => dayRow(i, d.date)).join('')}
-      <button class="dayadd" data-addday="${d.date}">${ic('plus')}</button>
-    </div>`;
-  }).join('');
+      ${on.map(i => dayRow(i, d.date)).join('') || '<div class="free">FREE DAY</div>'}
+    </section>`;
+  }).join('')}<div class="tear"></div>${barcode(t)}</div>`;
 }
+// a barcode and booking code at the foot of the itinerary, like a real ticket
+const barcode = t => { const code = `NST-${code3(t.country || t.name || 'TRP')}-${(t.start_date || '').slice(5).replace('-', '')}`;
+  let x = 0; for (const ch of code + t.id) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
+  const bars = Array.from({ length: 46 }, (_, i) => { x = (x * 1103515245 + 12345) >>> 0; return `<i style="width:${1 + (x >> 7) % 3}px"></i>`; }).join('');
+  return `<div class="barcode"><span class="bars">${bars}</span><span class="bcode">${esc(code)}</span></div>`; };
 function onDay(i, date) {
   const d = i.data || {};
   if (i.kind === 'transport') return d.dep_date === date;
@@ -201,7 +207,8 @@ function dayRow(i, date) {
   if (i.kind === 'stay') { const out = d.out_date === date && d.in_date !== date; title = todo ? title : esc(d.name || i.title); sub = todo ? 'Not booked yet' : out ? `Check out ${d.out_time || ''}` : `Check in ${d.in_time || ''}`; }
   if (i.kind === 'activity') sub = `${d.time || ''}${d.address ? (d.time ? ' · ' : '') + esc(d.address) : ''}`;
   if (i.kind === 'place') sub = (PLACES[d.cat] || PLACES.other)[0];
-  return `<div class="drow ${todo ? 'todo' : ''} ${i.kind}" data-edit="${i.id}"><span class="dic">${ic(itemIcon(i))}</span><span class="grow"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>
+  const tm = i.kind === 'transport' ? d.dep_time : i.kind === 'stay' ? (d.out_date === date && d.in_date !== date ? d.out_time : d.in_time) : i.kind === 'activity' ? d.time : '';
+  return `<div class="drow ${todo ? 'todo' : ''} ${i.kind}" data-edit="${i.id}"><span class="tm">${todo ? '--:--' : esc(tm || '')}</span><span class="dic">${ic(itemIcon(i))}</span><span class="grow"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>
     ${!todo && (i.kind === 'place' || d.address || isLink(d.link) && i.kind === 'place') ? `<a class="calmini" href="${esc(i.kind === 'place' ? mapsUrl(i) : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.address)}`)}" target="_blank" rel="noopener" aria-label="Open in Google Maps">${ic('map')}</a>` : ''}
     ${todo ? `<button class="book" data-book="${i.id}">Book</button>` : calLinks(i).length ? `<button class="calmini" data-cal="${i.id}" aria-label="Add to family calendar">${ic('calplus')}</button>` : ''}</div>`;
 }
@@ -227,7 +234,7 @@ function todoView(t, st) {
     </div>
     <div class="lbl">Other things to do</div>
     <div class="card list">${todos.map(i => `<div class="row todo ${i.status === 'done' ? 'done' : ''}" data-check="${i.id}">
-        <span class="cb">${ic(i.status === 'done' ? 'checkc' : 'circle')}</span><span class="grow"><b>${esc(i.title)}</b></span>
+        <span class="cb">${hole(i)}</span><span class="grow"><b>${esc(i.title)}</b></span>${i.status === 'done' ? stamp(i, 'DONE') : ''}
         <button class="x" data-del="${i.id}" aria-label="Remove">${ic('close')}</button></div>`).join('')}
       <form class="row addtodo" id="add-todo">${ic('plus')}<input id="todo-in" placeholder="Travel insurance, exchange money…" autocomplete="off" enterkeyhint="next"></form>
     </div>`;
@@ -235,17 +242,93 @@ function todoView(t, st) {
 const stayTags = d => `${d.pay === 'later' ? `<span class="tag warn">${ic('card')} Pay ${esc(d.pay_amount || '')}${d.pay_by ? ' by ' + fmtShort(d.pay_by) : ''}</span>` : ''}${d.cancel_until ? `<span class="tag ${daysTo(d.cancel_until) < 0 ? '' : 'soft'}">${ic('hourglass')} ${daysTo(d.cancel_until) < 0 ? 'No longer free to cancel' : 'Free cancel until ' + fmtShort(d.cancel_until)}</span>` : ''}`;
 
 function placesView(t) {
-  const pl = tripItems().filter(i => i.kind === 'place');
+  const all = tripItems().filter(i => i.kind === 'place');
+  // filter by type first; then the tags used by places of that type show up underneath
+  const cats = [...new Set(all.map(p => p.data.cat || 'other'))];
+  if (S.pcat && !cats.includes(S.pcat)) S.pcat = '';
+  const inCat = all.filter(p => !S.pcat || (p.data.cat || 'other') === S.pcat);
+  const tags = S.pcat ? [...new Set(inCat.flatMap(p => p.data.tags || []))].sort() : [];
+  if (S.ptg && !tags.includes(S.ptg)) S.ptg = '';
+  const pl = inCat.filter(p => !S.ptg || (p.data.tags || []).includes(S.ptg));
   const byCity = {}; pl.forEach(p => (byCity[cityOnly(p.data.city) || 'Anywhere'] ||= []).push(p));
-  return `<div class="bk-actions"><button class="chipbtn" data-act="add-place">${ic('pin')} Add a place</button></div>
-    ${pl.length ? Object.entries(byCity).map(([c, list]) => `<div class="lbl">${esc(c)}</div><div class="card list">${list.map(p => {
-      const [lab, icn] = PLACES[p.data.cat] || PLACES.other;
+  const filt = all.length ? `<div class="pbar"><div class="ptabs">${[['list', 'List'], ['map', 'Map']].map(([k, l]) => `<button class="${(S.pview || 'list') === k ? 'on' : ''}" data-pview="${k}">${l}</button>`).join('')}</div>
+      <button class="chipbtn" data-act="add-place">${ic('plus')} Place</button></div>
+    ${cats.length > 1 || S.pcat ? `<div class="tagbar">${cats.map(c => `<button class="tagf ${S.pcat === c ? 'on' : ''}" data-pcat="${c}">${ic((PLACES[c] || PLACES.other)[1])} ${(PLACES[c] || PLACES.other)[0]}</button>`).join('')}</div>` : ''}
+    ${tags.length ? `<div class="tagbar sub">${tags.map(g => `<button class="tagf ${S.ptg === g ? 'on' : ''}" data-ptg="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}` : '';
+  if (!all.length) return `<div class="bk-actions"><button class="chipbtn" data-act="add-place">${ic('pin')} Add a place</button></div>
+    <div class="empty small"><div class="em-ic">${ic('pin')}</div><b>No places yet</b><span>Restaurants, sights, bars… anything you want to see.</span></div>`;
+  if (S.pview === 'map') {
+    const books = S.pcat ? [] : tripItems().filter(i => (i.kind === 'stay' && i.status === 'booked' || i.kind === 'activity') && (i.data.address || i.data.lat != null));
+    setTimeout(() => drawMap([...books, ...pl]), 0);
+    const kinds = [['stay', 'Stay'], ['activity', 'Booked'], ...cats.map(c => [c, (PLACES[c] || PLACES.other)[0]])];
+    return `${filt}<div class="mapwrap"><div id="tmap"></div></div>
+      <div class="legend">${kinds.map(([k, l]) => `<span><i style="background:${PIN[k] || PIN.other}"></i>${l}</span>`).join('')}</div><div class="ticketline" id="mapcount"></div>`; }
+  return `${filt}${Object.entries(byCity).map(([c, list]) => `<div class="lbl">${esc(c)}${list.length > 1 ? `<a class="mapall" href="${mapAll(list)}" target="_blank" rel="noopener">${ic('map')} All on Google Maps</a>` : ''}</div><div class="card list">${list.map(p => {
+      const [lab, icn] = PLACES[p.data.cat] || PLACES.other, tg = p.data.tags || [];
       return `<div class="row place ${p.status === 'done' ? 'been' : ''}" data-edit="${p.id}"><span class="dot pl">${ic(icn)}</span>
-        <span class="grow"><b>${esc(p.title)}</b><small>${lab}${p.data.day ? ' · ' + fmtDay(p.data.day) : ''}${p.data.address ? ' · ' + esc(p.data.address) : ''}${p.data.notes ? ' · ' + esc(p.data.notes) : ''}</small></span>
+        <span class="grow"><b>${esc(p.title)}</b><small>${lab}${p.data.day ? ' · ' + fmtDay(p.data.day) : ''}${p.data.address ? ' · ' + esc(p.data.address) : ''}${p.data.notes ? ' · ' + esc(p.data.notes) : ''}</small>${tg.length ? `<span class="ptags">${tg.map(g => `<i>${esc(g)}</i>`).join('')}</span>` : ''}</span>
         <a class="mapbtn" href="${mapsUrl(p)}" target="_blank" rel="noopener" aria-label="Open in Maps">${ic('map')}</a>
-        <button class="been-btn" data-been="${p.id}" aria-label="Been there">${ic(p.status === 'done' ? 'checkc' : 'circle')}</button></div>`; }).join('')}</div>`).join('')
-      : `<div class="empty small"><div class="em-ic">${ic('pin')}</div><b>No places yet</b><span>Restaurants, sights, bars… anything you want to see.</span></div>`}`;
+        ${p.status === 'done' ? stamp(p, 'BEEN') : ''}<button class="been-btn" data-been="${p.id}" aria-label="Been there">${hole(p)}</button></div>`; }).join('')}</div>`).join('') || '<div class="free" style="text-align:center;padding:30px 0">NOTHING WITH THAT TAG</div>'}`;
 }
+
+/* ---------- the map: every place as a pin, found from its address (or the coordinates in a full Google Maps link) ---------- */
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (S.leaflet) return S.leaflet;
+  return (S.leaflet = new Promise((ok, no) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; js.onload = ok; js.onerror = () => { S.leaflet = null; no(); }; document.head.appendChild(js);
+  }));
+}
+const PIN = { stay: '#4A5BD0', activity: '#E0A11B', food: '#E0623F', sight: '#2E9C94', bar: '#8E5CC4', shop: '#D9487A', nature: '#4E9A51', other: '#756E68' };
+const pinKind = i => i.kind === 'place' ? (PLACES[i.data.cat] ? i.data.cat : 'other') : i.kind;
+const pinLabel = i => i.kind === 'stay' ? `Stay · ${fmtShort(i.data.in_date)} → ${fmtShort(i.data.out_date)}` : i.kind === 'activity' ? `Booked · ${fmtShort(i.data.date)}${i.data.time ? ' ' + i.data.time : ''}`
+  : `${(PLACES[i.data.cat] || PLACES.other)[0]}${(i.data.tags || []).length ? ' · ' + i.data.tags.map(esc).join(', ') : ''}`;
+const coordsFromLink = u => { const m = String(u || '').match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || String(u || '').match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || String(u || '').match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+  return m ? [+m[1], +m[2]] : null; };
+async function geocode(q) {
+  try { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, { headers: { 'Accept-Language': 'en' } });
+    const j = await r.json(); return j && j[0] ? [+j[0].lat, +j[0].lon] : null; } catch (e) { return null; }
+}
+async function drawMap(list) {
+  const el = $('#tmap'); if (!el) return;
+  if (S.map) { try { S.map.remove(); } catch (e) {} S.map = null; }
+  try { await loadLeaflet(); } catch (e) { el.innerHTML = '<p class="free" style="padding:40px 16px;text-align:center">THE MAP COULDN’T LOAD. CHECK YOUR CONNECTION.</p>'; return; }
+  if (!$('#tmap')) return;
+  const map = S.map = L.map(el, { zoomControl: false, attributionControl: true });
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
+  const pts = [], count = () => { const c = $('#mapcount'); if (c) c.innerHTML = `<span>${pts.length} / ${list.length} ON THE MAP</span>`; };
+  const nm = i => i.kind === 'stay' ? (i.data.name || i.title) : i.title;
+  const pin = (p, ll) => {
+    const icn = itemIcon(p), col = p.kind === 'place' && p.status === 'done' ? '#A39C95' : PIN[pinKind(p)];
+    L.marker(ll, { icon: L.divIcon({ className: 'tpin', html: `<span style="background:${col}">${ic(icn)}</span>`, iconSize: [32, 38], iconAnchor: [16, 36], popupAnchor: [0, -32] }) })
+      .bindPopup(`<b>${esc(nm(p))}</b><small>${pinLabel(p)}</small><a href="${p.kind === 'place' ? mapsUrl(p) : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.data.address || p.data.lat + ',' + p.data.lng)}`}" target="_blank" rel="noopener">Open in Google Maps</a>`).addTo(map);
+    pts.push(ll); map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); count();
+  };
+  const todo = [];
+  // remembered spots are reused only if the address hasn't changed since
+  const geoQ = p => p.data.address || `${p.title}, ${cityOnly(p.data.city || '')}`;
+  list.forEach(p => { const d = p.data, ll = d.lat != null && (!d.geo_q || d.geo_q === geoQ(p)) ? [d.lat, d.lng] : p.kind === 'place' && coordsFromLink(d.link); if (ll) pin(p, ll); else todo.push(p); });
+  if (!pts.length) { const city = list[0] && (list[0].data.city || trip().country); const c = city && await geocode(city); map.setView(c || [38, 23.7], c ? 12 : 4); }
+  count();
+  // find the rest one by one (the free map search allows about one a second), and remember them so it only happens once
+  for (const p of todo) {
+    if (S.map !== map) return;
+    const d = p.data, q = geoQ(p);
+    const ll = await geocode(q) || (d.address || p.kind !== 'place' ? null : await geocode(`${p.title} ${trip().country || ''}`));
+    if (ll && S.map === map) { pin(p, ll); p.data = { ...p.data, lat: ll[0], lng: ll[1], geo_q: q }; sb.from('travel_items').update({ data: p.data }).eq('id', p.id); }
+    await new Promise(r => setTimeout(r, 1100));
+  }
+}
+
+// all of a city's places as stops on one Google Maps route (Google allows up to 10)
+const mapAll = list => 'https://www.google.com/maps/dir/' + list.slice(0, 10).map(p => { const d = p.data || {};
+  return encodeURIComponent(d.address || (d.lat != null ? `${d.lat},${d.lng}` : `${p.title} ${cityOnly(d.city || '')}`)); }).join('/');
+// ticking something punches a hole in the ticket, like a train conductor would
+const hole = i => `<span class="hole ${i.status === 'done' ? 'on' : ''} ${S.punched === i.id ? 'just' : ''}">${S.punched === i.id && i.status === 'done' ? '<i class="chad"></i>' : ''}</span>`;
+const stamp = (i, w) => `<span class="stamp ${S.punched === i.id ? 'just' : ''}">${w}</span>`;
+function punch(i) { i.status = i.status === 'done' ? 'todo' : 'done'; if (i.status === 'done' && navigator.vibrate) navigator.vibrate([10, 30, 14]);
+  const y = window.scrollY; S.punched = i.id; render(); S.punched = null; window.scrollTo(0, y); }
 // open in Google Maps: the link you pasted, else the address, else the name and city
 const isLink = s => /^https?:\/\//i.test(String(s || '').trim());
 const mapsUrl = p => { const d = p.data || {};
@@ -458,26 +541,39 @@ function placeSheet(i, day) {
   const d = (i && i.data) || {}, t = trip(), cities = citiesOf(planOf(t)), ds = days(t).filter(x => !x.last);
   wizard(i ? esc(i.title) : 'A place to go', [
     { icon: 'pin', label: 'What', del: i ? `<button class="danger" data-act="del-item">${ic('trash')}</button>` : '', html: `${chips('cat', PLACES, d.cat || 'food')}${field('p-name', 'Name', i?.title, 'placeholder="Trattoria da Enzo"')}
-      ${field('p-city', 'City', d.city || (ds.find(x => x.date === day) || {}).city || cities[0] || '', 'list="trip-cities"')}<datalist id="trip-cities">${cities.map(c => `<option value="${esc(c)}">`).join('')}</datalist>` },
+      ${field('p-city', 'City', d.city || (ds.find(x => x.date === day) || {}).city || cities[0] || '', 'list="trip-cities"')}<datalist id="trip-cities">${cities.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+      <div class="f"><span>Tags</span><div class="chips tagpick">${tagChoices(d.tags || []).map(g => `<button type="button" class="chip multi ${(d.tags || []).includes(g) ? 'on' : ''}" data-tag="${esc(g)}">${esc(g)}</button>`).join('')}<input class="taginp" id="p-tag" placeholder="+ new tag" autocomplete="off" enterkeyhint="done"></div></div>` },
     { icon: 'map', label: 'Map', html: `${field('p-where', 'Google Maps link or address', d.link || d.address || '', 'placeholder="Paste a link, or type the address"')}
       <p class="hint">The map button next to the place opens it in Google Maps.</p>` },
     { icon: 'cal', label: 'Day', html: `<div class="chips" data-name="day"><button type="button" class="chip ${!(d.day || day) ? 'on' : ''}" data-v="">Any day</button>${ds.map(x => `<button type="button" class="chip ${(d.day || day) === x.date ? 'on' : ''}" data-v="${x.date}">${fmtShort(x.date)}</button>`).join('')}</div>
       ${field('p-notes', 'Notes', d.notes, 'placeholder="Book a table"')}` }
   ], savePlace);
 }
+// suggested tags, plus every tag you've used before on any trip
+const TAG_IDEAS = ['dessert', 'cocktails', 'coffee', 'brunch', 'street food', 'wine', 'museum'];
+const tagChoices = mine => [...new Set([...mine, ...S.items.flatMap(i => i.kind === 'place' ? i.data.tags || [] : []), ...TAG_IDEAS])];
+function addTag(inp) { const g = inp.value.trim().replace(/^#/, '').toLowerCase(); inp.value = ''; if (!g) return;
+  let c = [...inp.parentElement.querySelectorAll('[data-tag]')].find(x => x.dataset.tag === g);
+  if (!c) { c = document.createElement('button'); c.type = 'button'; c.className = 'chip multi'; c.dataset.tag = g; c.textContent = g; inp.before(c); }
+  c.classList.add('on'); }
 async function savePlace() {
   const i = S.items.find(x => x.id === S.editItem), title = v('p-name'); if (!title) { wizGo(0); toast('Give it a name'); return; }
   const where = v('p-where'), old = (i && i.data) || {};
-  const data = { ...old, cat: chipVal('cat') || 'other', city: v('p-city'), day: chipVal('day') || '', notes: v('p-notes'), link: isLink(where) ? where : '', address: isLink(where) ? '' : where };
-  delete data.lat; delete data.lng; delete data.label;
+  const tin = $('#p-tag'); if (tin && tin.value.trim()) addTag(tin);
+  const data = { ...old, cat: chipVal('cat') || 'other', city: v('p-city'), day: chipVal('day') || '', notes: v('p-notes'), link: isLink(where) ? where : '', address: isLink(where) ? '' : where,
+    tags: $$('.tagpick [data-tag].on').map(x => x.dataset.tag) };
+  // moved somewhere else? then it has to be found on the map again
+  if (where !== (old.link || old.address || '') || title !== (i && i.title) || data.city !== old.city) { delete data.lat; delete data.lng; }
+  delete data.label;
   closeSheet();
   if (i) { Object.assign(i, { data, title }); render(); await sb.from('travel_items').update({ data, title }).eq('id', i.id); return; }
   await insertItem({ kind: 'place', title, data, status: 'todo' });
 }
 function addToDay(date) {
-  const free = tripItems().filter(i => i.kind === 'place' && !i.data.day);
-  sheet(`<h2>${fmtDay(date)}</h2>
-    <div class="pick"><button data-dayact="add" data-date="${date}">${ic('ticket')}<b>Plan something</b><small>A sight, tour, dinner…</small></button><button data-dayact="place" data-date="${date}">${ic('pin')}<b>A place</b><small>New, or from your list</small></button></div>
+  const free = tripItems().filter(i => i.kind === 'place' && !i.data.day), dd = days(trip()).find(x => x.date === date) || {};
+  sheet(`<h2>${fmtDay(date)}${dd.city ? ' · ' + esc(cityOnly(dd.city)) : ''}</h2>
+    <div class="pick four"><button data-dayact="add" data-date="${date}">${ic('ticket')}<b>Plan something</b><small>A sight, tour, dinner…</small></button><button data-dayact="place" data-date="${date}">${ic('pin')}<b>A place</b><small>New, or from your list</small></button>
+      ${dd.last ? '' : `<button data-dayact="daytrip" data-date="${date}">${ic('daytrip')}<b>Day trip</b><small>Out and back the same day</small></button><button data-dayact="move" data-date="${date}">${ic('city')}<b>Go somewhere else</b><small>Change city from here</small></button>`}</div>
     ${free.length ? `<div class="lbl">From your places</div><div class="card list">${free.map(p => `<button class="row" data-assign="${p.id}" data-date="${date}"><span class="dot pl">${ic(itemIcon(p))}</span><span class="grow"><b>${esc(p.title)}</b><small>${esc(cityOnly(p.data.city))}</small></span>${ic('plus')}</button>`).join('')}</div>` : ''}`);
 }
 async function insertItem(row) {
@@ -530,6 +626,9 @@ let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden =
 document.addEventListener('click', async e => {
   const t = e.target;
   if (t.closest('#scrim')) { closeSheet(); return; }
+  const pv = t.closest('[data-pview]'); if (pv) { S.pview = pv.dataset.pview; render(); return; }
+  const pc = t.closest('[data-pcat]'); if (pc) { S.pcat = S.pcat === pc.dataset.pcat ? '' : pc.dataset.pcat; S.ptg = ''; render(); return; }
+  const ptg = t.closest('[data-ptg]'); if (ptg) { S.ptg = S.ptg === ptg.dataset.ptg ? '' : ptg.dataset.ptg; render(); return; }
   const chip = t.closest('.chip');
   if (chip) { if (chip.classList.contains('multi')) chip.classList.toggle('on'); else chip.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === chip)); return; }
   const st = t.closest('[data-step]');
@@ -543,9 +642,9 @@ document.addEventListener('click', async e => {
   const ws = t.closest('[data-wstep]'); if (ws) { wizGo(+ws.dataset.wstep); return; }
   const bk = t.closest('[data-book]'); if (bk) { const i = S.items.find(x => x.id === bk.dataset.book); S.editItem = i.id; legSheet(i); return; }
   const ck = t.closest('[data-check]');
-  if (ck && !t.closest('[data-del]')) { const i = S.items.find(x => x.id === ck.dataset.check); i.status = i.status === 'done' ? 'todo' : 'done'; render(); await sb.from('travel_items').update({ status: i.status }).eq('id', i.id); return; }
+  if (ck && !t.closest('[data-del]')) { const i = S.items.find(x => x.id === ck.dataset.check); punch(i); await sb.from('travel_items').update({ status: i.status }).eq('id', i.id); return; }
   const dl = t.closest('[data-del]'); if (dl) { delItem(dl.dataset.del); return; }
-  const bn = t.closest('[data-been]'); if (bn) { const i = S.items.find(x => x.id === bn.dataset.been); i.status = i.status === 'done' ? 'todo' : 'done'; render(); await sb.from('travel_items').update({ status: i.status }).eq('id', i.id); return; }
+  const bn = t.closest('[data-been]'); if (bn) { const i = S.items.find(x => x.id === bn.dataset.been); punch(i); await sb.from('travel_items').update({ status: i.status }).eq('id', i.id); return; }
   const pk = t.closest('[data-pick]'); if (pk) { S.editItem = null; legSheet(null, pk.dataset.pick); return; }
   const dm = t.closest('[data-day]'); if (dm) { daySheet(dm.dataset.day); return; }
   const da = t.closest('[data-addday]'); if (da) { addToDay(da.dataset.addday); return; }
@@ -595,7 +694,8 @@ document.addEventListener('input', e => {
   const inp = $('#' + p + '-tz'); if (!inp || !inp.hidden) return; const z = guessTz(e.target.value); if (!z) return;
   inp.value = z; $('#' + p + '-tzl').textContent = tzName(z) + ' time';
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 't-to') { e.preventDefault(); saveTrip(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 't-to') { e.preventDefault(); saveTrip(); }
+  if (e.target.id === 'p-tag' && (e.key === 'Enter' || e.key === ',')) { e.preventDefault(); addTag(e.target); } });
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'add-todo') return;
   e.preventDefault(); const inp = $('#todo-in'), title = inp.value.trim(); if (!title) return;
