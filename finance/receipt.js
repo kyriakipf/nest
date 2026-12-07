@@ -61,6 +61,18 @@ window.openScanner = async function openScanner() {
   loop();
 };
 
+// a receipt that's already logged: ask before adding it a second time
+function askAgain(prev) {
+  return new Promise(done => {
+    const when = new Date(prev.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    openSheet(`<div class="stack"><div class="sheet-head"><h3>Already logged</h3><button type="button" class="x" id="dup-x">${ic('x', 16)}</button></div>
+      <p class="muted" style="margin:0">You added this receipt${prev.amount != null ? ' (' + eur(+prev.amount) + ')' : ''} on ${when}.</p>
+      <button type="button" class="btn primary" id="dup-no">Don't add it</button><button type="button" class="btn" id="dup-yes">Add it again</button></div>`);
+    const panel = document.getElementById('sheet');
+    panel.querySelector('#dup-yes').onclick = () => done(true);
+    panel.querySelector('#dup-no').onclick = panel.querySelector('#dup-x').onclick = () => { closeSheet(); done(false); };
+  });
+}
 async function readReceipt(text) {
   if (!/^https?:\/\//i.test(text || '')) { toast("That QR code isn't a receipt"); return openSheet(expenseForm()); }
   toast('Reading the receipt…');
@@ -68,9 +80,11 @@ async function readReceipt(text) {
   try { const { data, error } = await sb.functions.invoke('receipt', { body: { url: text } }); if (!error) r = data; } catch {}
   if (!r || r.error || (r.total == null && !r.date && !r.afm)) { toast("Couldn't read this receipt. Type it in instead."); return openSheet(expenseForm()); }
   const hid = S.household.id;
+  // the receipt's AADE number, or failing that the QR code itself, tells a receipt apart
+  r.mark = r.mark || 'QR ' + text.slice(0, 300);
   if (r.mark) {
-    const { data: dup } = await sb.from('receipts').select('mark').eq('household_id', hid).eq('mark', r.mark).limit(1);
-    if (dup && dup.length && !confirm('This receipt is already logged. Add it again?')) return;
+    const { data: dup } = await sb.from('receipts').select('amount, created_at').eq('household_id', hid).eq('mark', r.mark).order('created_at', { ascending: false }).limit(1);
+    if (dup && dup.length && !(await askAgain(dup[0]))) return;
   }
   let shop = null;
   if (r.afm) { const { data } = await sb.from('receipts').select('name, category_id').eq('household_id', hid).eq('afm', r.afm).order('created_at', { ascending: false }).limit(1); shop = (data || [])[0] || null; }
