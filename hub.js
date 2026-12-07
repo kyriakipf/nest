@@ -226,12 +226,12 @@ window.addEventListener('message', e => {
   const d = e.data || {}; if (d.nest === 'quick-ok') { quickDone = d.what; return; } if (d.nest !== 'header') return;
   const k = Object.keys(frames).find(key => frames[key].contentWindow === e.source); if (!k) return;
   pickers[k] = d; if (k === current) drawPicker(); else drawHomeSoon();
-  if (k === current) { $('#s-app').classList.toggle('arcade', d.tone === 'arcade'); $('#s-app').classList.toggle('ticket', d.tone === 'ticket'); }
+  if (k === current) { $('#s-app').classList.toggle('arcade', d.tone === 'arcade'); $('#s-app').classList.toggle('ticket', d.tone === 'ticket'); syncBack(Date.now() - lastPop > 800); }
 });
 function open(k) {
   closeSheet();
   if (k === current) return;
-  if (k === 'home') { disarmBack(); $('#s-app').classList.add('hidden'); $('#s-home').classList.remove('hidden'); current = 'home'; drawHome(); return; }
+  if (k === 'home') { $('#s-app').classList.add('hidden'); $('#s-home').classList.remove('hidden'); current = 'home'; drawHome(); syncBack(true); return; }
   const a = app(k); if (!a || isSoon(a)) return;
   frame(k);
   Object.entries(frames).forEach(([key, f]) => f.classList.toggle('off', key !== k));
@@ -239,28 +239,40 @@ function open(k) {
   $('#s-home').classList.add('hidden'); $('#s-app').classList.remove('hidden'); current = k;
   $('#s-app').classList.toggle('arcade', (pickers[k] || {}).tone === 'arcade'); $('#s-app').classList.toggle('ticket', (pickers[k] || {}).tone === 'ticket');
   drawPicker(); try { frames[k].contentWindow.postMessage({ nest: 'reset' }, '*'); } catch (e) {}
-  armBack();
+  syncBack(true);
 }
 /* ---------- the phone's back button: closes what's open, goes back inside an app, then to the Nest home
-   screen. Only from the home screen does it leave Nest. ---------- */
-let backArmed = false, skipPop = false;
-function armBack() { if (backArmed) return; try { history.pushState({ nestBack: 1 }, ''); backArmed = true; } catch (e) {} }
-function disarmBack() { if (!backArmed) return; backArmed = false; skipPop = true; history.back(); }
-window.addEventListener('popstate', () => {
-  if (skipPop) { skipPop = false; return; }
-  if (!backArmed) return;
-  backArmed = false;
-  if ($('#sheet').classList.contains('on')) { closeSheet(); if (current !== 'home') armBack(); return; }
+   screen. Only from the home screen does it leave Nest. Each level (an app, a sheet, a page inside an app)
+   gets one history entry, added while you tap, so Android's back button never skips over it. ---------- */
+let pushed = 0, skip = 0, lastPop = 0;
+const hubSheet = () => $('#sheet').classList.contains('on');
+function wantDepth() {
+  const p = current === 'home' ? {} : pickers[current] || {};
+  return (current === 'home' ? 0 : 1) + (hubSheet() ? 1 : 0) + (p.sheet ? 1 : 0) + (p.back ? 1 : 0);
+}
+function syncBack(up) {
+  const want = wantDepth();
+  if (up) while (pushed < want) { try { history.pushState({ nest: ++pushed }, ''); } catch (e) { break; } }
+  if (pushed > want) { const n = pushed - want; pushed = want; skip++; history.go(-n); }
+}
+// after a reload the page may sit on one of our old entries: step back to the start
+if (history.state && history.state.nest > 0) { skip++; history.go(-history.state.nest); }
+window.addEventListener('popstate', e => {
+  if (skip) { skip--; return; }
+  const n = (e.state && e.state.nest) || 0;
+  if (n >= pushed) return;
+  pushed = n; lastPop = Date.now();
+  if (hubSheet()) { closeSheet(); return; }
   if (current === 'home') return;
-  const p = pickers[current];
-  if (p && p.sheet) { try { frames[current].contentWindow.postMessage({ nest: 'hwback' }, '*'); } catch (e) {} armBack(); return; }
-  if (p && p.back) { try { frames[current].contentWindow.postMessage({ nest: 'back' }, '*'); } catch (e) {} armBack(); return; }
+  const p = pickers[current] || {};
+  if (p.sheet) { try { frames[current].contentWindow.postMessage({ nest: 'hwback' }, '*'); } catch (er) {} return; }
+  if (p.back) { try { frames[current].contentWindow.postMessage({ nest: 'back' }, '*'); } catch (er) {} return; }
   open('home');
 });
 
 /* ---------- sheets ---------- */
-function openSheet(html) { $('#sheet').innerHTML = `<div class="grab"></div>` + html; $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); armBack(); }
-function closeSheet() { const was = $('#sheet').classList.contains('on'); $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); if (was && current === 'home') disarmBack(); }
+function openSheet(html) { $('#sheet').innerHTML = `<div class="grab"></div>` + html; $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); syncBack(true); }
+function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); syncBack(false); }
 function switcher() {
   const pinned = APPS.filter(a => favs.includes(a.k) && !isSoon(a)), others = APPS.filter(a => !favs.includes(a.k) || isSoon(a));
   openSheet(`<h2>Where to?</h2>
