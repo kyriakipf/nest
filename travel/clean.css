@@ -156,3 +156,5 @@
 .passwrap.big .p-name { font-size: 14px; margin-top: 2px; }
 .passwrap.big .p-stub { height: 36px; font-size: 12px; }
 .passwrap.big .editpass { font-size: 17px; }
+.addleg { width: 100%; text-align: left; color: var(--trv-d); gap: 10px; }
+.addleg b { font-family: 'Space Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
