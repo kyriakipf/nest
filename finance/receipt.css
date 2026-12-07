@@ -1,0 +1,14 @@
+/* scan a receipt */
+.headbtns { display: flex; align-items: center; gap: 8px; }
+.scanbtn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--card2); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 99px; }
+#scanner { position: fixed; inset: 0; z-index: 100; background: #000; }
+#scanner video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#scanner .scanframe { position: absolute; left: 50%; top: 42%; width: 64vw; max-width: 280px; aspect-ratio: 1; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); border-radius: 18px; }
+#scanner .scanframe i { position: absolute; width: 34px; height: 34px; border: 4px solid #fff; }
+#scanner .scanframe i:nth-child(1) { left: -2px; top: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 18px; }
+#scanner .scanframe i:nth-child(2) { right: -2px; top: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 18px; }
+#scanner .scanframe i:nth-child(3) { left: -2px; bottom: -2px; border-right: 0; border-top: 0; border-bottom-left-radius: 18px; }
+#scanner .scanframe i:nth-child(4) { right: -2px; bottom: -2px; border-left: 0; border-top: 0; border-bottom-right-radius: 18px; }
+#scanner .scanbar { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; align-items: center; color: #fff; text-align: center; font-weight: 700; }
+#scanner .scanbtns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#scanner .btn { background: rgba(255,255,255,.16); color: #fff; border: 0; }

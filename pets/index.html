@@ -31,6 +31,7 @@
   window.NEST_HEADER = {
     reset: () => { const C = window.__cat; if (!C) return; document.getElementById('sheet-wrap').hidden = true; try { localStorage.removeItem('todayCat'); } catch (e) {}
       Object.assign(C.S, { tab: 'today', catId: null, viewDay: null, todayCat: null, healthTab: 'upcoming', healthCat: 'all', histCat: 'all', histKind: 'all' }); C.render(); },
+    ownBack: true, // Pets handles the back button for its own sheets
     hide: ['.today-top', '.sticky-head > .top', '#app > .top:has(h1)'],
     picker: { root: '.today-top', prev: '[data-act="day-prev"]', next: '.day-nav:last-child', today: '[data-act="day-today"]',
       label: r => { const h = r.querySelector('h1').textContent.trim(), d = r.querySelector('.sub').textContent.trim(); return h === 'Today' ? 'Today' : d; } }

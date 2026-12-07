@@ -21,12 +21,13 @@
   window.NEST_HEADER = {
     reset: () => { const F = window.__nestFinance; if (!F) return; try { if (typeof closeSheet === 'function') closeSheet(); } catch (e) {}
       Object.assign(F.S, { tab: 'home', period: 0, f: {}, bPage: 0, savMode: 'together' }); F.S.month = (d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'))(new Date()); F.render(); },
+    quick: () => { const F = window.__nestFinance; if (!F || !F.S.household || typeof openScanner !== 'function') return false; openScanner(); return true; },
     hide: ['.monthnav', '.titlerow', '.folders.titled .fhead > h1'],
     picker: { root: '.monthnav', prev: 'button:first-child', next: 'button:last-child', today: null, label: r => r.querySelector('h1').textContent.trim() },
     seg: { root: '.titlerow', option: 'label[data-act]', isOn: o => !!o.querySelector('input:checked') }
   };
   </script>
   <script src="../shared/load.js"></script>
-  <script>NEST_LOAD(['styles.css', 'theme.css'], ['../shared/config.js', '../shared/demo.js', 'app.js', 'hooks.js', '../shared/bridge.js']);</script>
+  <script>NEST_LOAD(['styles.css', 'theme.css', 'receipt.css'], ['../shared/config.js', '../shared/demo.js', 'app.js', 'hooks.js', 'receipt.js', '../shared/bridge.js']);</script>
 </body>
 </html>
