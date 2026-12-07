@@ -223,7 +223,7 @@ function drawPicker() {
     <button data-pick="next" ${p.next ? '' : 'disabled'} aria-label="Later">${ic('chev-right')}</button>`;
 }
 window.addEventListener('message', e => {
-  const d = e.data || {}; if (d.nest !== 'header') return;
+  const d = e.data || {}; if (d.nest === 'quick-ok') { quickDone = d.what; return; } if (d.nest !== 'header') return;
   const k = Object.keys(frames).find(key => frames[key].contentWindow === e.source); if (!k) return;
   pickers[k] = d; if (k === current) drawPicker(); else drawHomeSoon();
   if (k === current) { $('#s-app').classList.toggle('arcade', d.tone === 'arcade'); $('#s-app').classList.toggle('ticket', d.tone === 'ticket'); }
@@ -231,7 +231,7 @@ window.addEventListener('message', e => {
 function open(k) {
   closeSheet();
   if (k === current) return;
-  if (k === 'home') { $('#s-app').classList.add('hidden'); $('#s-home').classList.remove('hidden'); current = 'home'; drawHome(); return; }
+  if (k === 'home') { disarmBack(); $('#s-app').classList.add('hidden'); $('#s-home').classList.remove('hidden'); current = 'home'; drawHome(); return; }
   const a = app(k); if (!a || isSoon(a)) return;
   frame(k);
   Object.entries(frames).forEach(([key, f]) => f.classList.toggle('off', key !== k));
@@ -239,11 +239,28 @@ function open(k) {
   $('#s-home').classList.add('hidden'); $('#s-app').classList.remove('hidden'); current = k;
   $('#s-app').classList.toggle('arcade', (pickers[k] || {}).tone === 'arcade'); $('#s-app').classList.toggle('ticket', (pickers[k] || {}).tone === 'ticket');
   drawPicker(); try { frames[k].contentWindow.postMessage({ nest: 'reset' }, '*'); } catch (e) {}
+  armBack();
 }
+/* ---------- the phone's back button: closes what's open, goes back inside an app, then to the Nest home
+   screen. Only from the home screen does it leave Nest. ---------- */
+let backArmed = false, skipPop = false;
+function armBack() { if (backArmed) return; try { history.pushState({ nestBack: 1 }, ''); backArmed = true; } catch (e) {} }
+function disarmBack() { if (!backArmed) return; backArmed = false; skipPop = true; history.back(); }
+window.addEventListener('popstate', () => {
+  if (skipPop) { skipPop = false; return; }
+  if (!backArmed) return;
+  backArmed = false;
+  if ($('#sheet').classList.contains('on')) { closeSheet(); if (current !== 'home') armBack(); return; }
+  if (current === 'home') return;
+  const p = pickers[current];
+  if (p && p.sheet) { try { frames[current].contentWindow.postMessage({ nest: 'hwback' }, '*'); } catch (e) {} armBack(); return; }
+  if (p && p.back) { try { frames[current].contentWindow.postMessage({ nest: 'back' }, '*'); } catch (e) {} armBack(); return; }
+  open('home');
+});
 
 /* ---------- sheets ---------- */
-function openSheet(html) { $('#sheet').innerHTML = `<div class="grab"></div>` + html; $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); }
-function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); }
+function openSheet(html) { $('#sheet').innerHTML = `<div class="grab"></div>` + html; $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); armBack(); }
+function closeSheet() { const was = $('#sheet').classList.contains('on'); $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); if (was && current === 'home') disarmBack(); }
 function switcher() {
   const pinned = APPS.filter(a => favs.includes(a.k) && !isSoon(a)), others = APPS.filter(a => !favs.includes(a.k) || isSoon(a));
   openSheet(`<h2>Where to?</h2>
@@ -298,7 +315,19 @@ function signedIn(u) {
   user = u;
   $('#s-login').classList.add('hidden'); $('#boot').hidden = true;
   current = 'app-none'; open('home');
+  setTimeout(runQuick, 0);
   APPS.filter(a => !isSoon(a)).forEach(a => frame(a.k)); // warm the apps up in the background
+}
+/* ---------- shortcut on the Nest icon (hold it): scan a receipt ---------- */
+const QUICK = { scan: 'finance' };
+let quick = new URLSearchParams(location.search).get('quick'), quickDone = null;
+if (!QUICK[quick]) quick = null; else try { history.replaceState(null, '', location.pathname); } catch (e) {}
+function runQuick() {
+  if (!quick || !user) return;
+  const what = quick, k = QUICK[what]; quick = null;
+  if (isSoon(app(k))) return;
+  open(k); let n = 0;
+  const t = setInterval(() => { if (++n > 80 || quickDone === what) { clearInterval(t); return; } try { frames[k].contentWindow.postMessage({ nest: 'quick', what }, '*'); } catch (e) {} }, 250);
 }
 sb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') setTimeout(newPassword, 300);
