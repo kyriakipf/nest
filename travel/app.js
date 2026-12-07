@@ -203,7 +203,7 @@ function onDay(i, date) {
 function dayRow(i, date) {
   const d = i.data, todo = (i.kind === 'transport' || i.kind === 'stay') && i.status === 'todo';
   let title = esc(i.title), sub = '';
-  if (i.kind === 'transport') sub = todo ? 'Not booked yet' : `${d.dep_time || ''}${d.arr_time ? ' → ' + d.arr_time : ''}${d.number ? ' · ' + esc(d.number) : ''}`;
+  if (i.kind === 'transport') sub = todo ? 'Not booked yet' : [`${d.dep_time || ''}${d.arr_time ? ' → ' + d.arr_time : ''}`, esc(d.company || ''), esc(d.number || '')].filter(Boolean).join(' · ');
   if (i.kind === 'stay') { const out = d.out_date === date && d.in_date !== date; title = todo ? title : esc(d.name || i.title); sub = todo ? 'Not booked yet' : out ? `Check out ${d.out_time || ''}` : `Check in ${d.in_time || ''}`; }
   if (i.kind === 'activity') sub = `${d.time || ''}${d.address ? (d.time ? ' · ' : '') + esc(d.address) : ''}`;
   if (i.kind === 'place') sub = (PLACES[d.cat] || PLACES.other)[0];
@@ -223,7 +223,7 @@ function todoView(t, st) {
     <div class="lbl">Travel &amp; stays</div>
     <div class="card list">${legs.length ? legs.map(i => {
       const booked = i.status === 'booked', d = i.data;
-      const sub = booked ? (i.kind === 'transport' ? `${fmtDay(d.dep_date)}${d.dep_time ? ' · ' + d.dep_time : ''}${d.number ? ' · ' + esc(d.number) : ''}` : `${fmtShort(d.in_date)} → ${fmtShort(d.out_date)}${d.name ? ' · ' + esc(d.name) : ''}`)
+      const sub = booked ? (i.kind === 'transport' ? `${fmtDay(d.dep_date)}${d.dep_time ? ' · ' + d.dep_time : ''}${d.company ? ' · ' + esc(d.company) : ''}${d.number ? ' · ' + esc(d.number) : ''}` : `${fmtShort(d.in_date)} → ${fmtShort(d.out_date)}${d.name ? ' · ' + esc(d.name) : ''}`)
         : (i.kind === 'transport' ? fmtDay(d.dep_date) + (d.daytrip ? ' · day trip' : '') : `${fmtShort(d.in_date)} → ${fmtShort(d.out_date)}`);
       const tags = booked && i.kind === 'stay' ? stayTags(d) : '';
       return `<div class="row ${booked ? 'booked' : ''}" data-edit="${i.id}">
@@ -231,6 +231,7 @@ function todoView(t, st) {
         <span class="grow"><b>${esc(i.title)}</b><small>${sub}</small>${tags ? `<span class="tags">${tags}</span>` : ''}</span>
         ${booked ? `${calLinks(i).length ? `<button class="calmini" data-cal="${i.id}" aria-label="Add to family calendar">${ic('calplus')}</button>` : ''}<span class="tick">${ic('checkc')}</span>` : `<button class="book" data-book="${i.id}">Book</button>`}
       </div>`; }).join('') : '<div class="row muted">Nothing to book</div>'}
+      <button class="row addleg" data-act="add-leg">${ic('plus')}<span class="grow"><b>Add travel or a stay</b></span></button>
     </div>
     <div class="lbl">Other things to do</div>
     <div class="card list">${todos.map(i => `<div class="row todo ${i.status === 'done' ? 'done' : ''}" data-check="${i.id}">
@@ -474,8 +475,8 @@ function segSheet(k) {
 }
 
 /* the booking forms, in small steps */
-function legSheet(i, kind) {
-  const d = (i && i.data) || {}; kind = i ? i.kind : kind;
+function legSheet(i, kind, pre) {
+  const d = (i && i.data) || pre || {}; kind = i ? i.kind : kind;
   if (!kind) { sheet(`<h2>Add…</h2><div class="pick"><button data-pick="transport">${ic('plane')}<b>Travel</b><small>Plane, train, bus…</small></button><button data-pick="stay">${ic('bed')}<b>A stay</b><small>Hotel, apartment…</small></button></div>`); return; }
   S.editKind = kind;
   const del = i ? `<button class="danger" data-act="del-item">${ic('trash')}</button>` : '';
@@ -484,7 +485,7 @@ function legSheet(i, kind) {
     wizard(`${esc(cityOnly(d.from) || 'From')} <span class="arrow">→</span> ${esc(cityOnly(d.to) || 'To')}`, [
       { icon: 'clock', label: 'When', del, html: `${chips('mode', MODES, d.mode || 'plane')}${when2('dep', 'Leaves', d.dep_date, d.dep_time, dz)}${when2('arr', 'Arrives', d.arr_date, d.arr_time, az)}
         <div class="when two">${field('l-from', 'From', d.from)}${field('l-to', 'To', d.to)}</div>` },
-      { icon: 'ticket', label: 'Booking', html: `${field('l-number', 'Flight / train no.', d.number, 'placeholder="e.g. A3 602"')}${field('l-code', 'Booking ref', d.code)}${field('l-link', 'Link', d.link, 'type="url" placeholder="https://"')}${field('l-notes', 'Notes', d.notes)}` }
+      { icon: 'ticket', label: 'Booking', html: `${field('l-company', 'Airline / company', d.company, 'placeholder="e.g. Aegean, Ryanair, Trenitalia"')}${field('l-number', 'Flight / train no.', d.number, 'placeholder="e.g. A3 602"')}${field('l-code', 'Booking ref', d.code)}${field('l-link', 'Link', d.link, 'type="url" placeholder="https://"')}${field('l-notes', 'Notes', d.notes)}` }
     ], saveLeg, tzList());
   } else {
     const cities = citiesOf(planOf(trip())), z = d.in_tz || guessTz(d.city || cities[0]) || HOME_TZ;
@@ -507,7 +508,7 @@ async function saveLeg() {
   const i = S.items.find(x => x.id === S.editItem), kind = S.editKind, old = (i && i.data) || {};
   let data;
   if (kind === 'transport') {
-    data = { ...old, mode: chipVal('mode') || 'plane', from: v('l-from'), to: v('l-to'), dep_date: v('dep-date'), dep_time: v('dep-time'), dep_tz: v('dep-tz') || HOME_TZ, arr_date: v('arr-date') || v('dep-date'), arr_time: v('arr-time'), arr_tz: v('arr-tz') || HOME_TZ, number: v('l-number'), code: v('l-code'), link: v('l-link'), notes: v('l-notes') };
+    data = { ...old, mode: chipVal('mode') || 'plane', from: v('l-from'), to: v('l-to'), dep_date: v('dep-date'), dep_time: v('dep-time'), dep_tz: v('dep-tz') || HOME_TZ, arr_date: v('arr-date') || v('dep-date'), arr_time: v('arr-time'), arr_tz: v('arr-tz') || HOME_TZ, company: v('l-company'), number: v('l-number'), code: v('l-code'), link: v('l-link'), notes: v('l-notes') };
   } else {
     const later = ($('.seg[data-name="pay"] .on') || {}).dataset?.v === 'later', tz = v('in-tz') || HOME_TZ;
     data = { ...old, name: v('l-name'), city: v('l-city'), address: v('l-address'), in_date: v('in-date'), in_time: v('in-time'), in_tz: tz, out_date: v('out-date'), out_time: v('out-time'), out_tz: tz,
@@ -573,6 +574,7 @@ function addToDay(date) {
   const free = tripItems().filter(i => i.kind === 'place' && !i.data.day), dd = days(trip()).find(x => x.date === date) || {};
   sheet(`<h2>${fmtDay(date)}${dd.city ? ' · ' + esc(cityOnly(dd.city)) : ''}</h2>
     <div class="pick four"><button data-dayact="add" data-date="${date}">${ic('ticket')}<b>Plan something</b><small>A sight, tour, dinner…</small></button><button data-dayact="place" data-date="${date}">${ic('pin')}<b>A place</b><small>New, or from your list</small></button>
+      <button data-dayact="transport" data-date="${date}">${ic('plane')}<b>Travel</b><small>Flight, train, bus, ferry</small></button>${dd.last ? '' : `<button data-dayact="stay" data-date="${date}">${ic('bed')}<b>A stay</b><small>Hotel, apartment</small></button>`}
       ${dd.last ? '' : `<button data-dayact="daytrip" data-date="${date}">${ic('daytrip')}<b>Day trip</b><small>Out and back the same day</small></button><button data-dayact="move" data-date="${date}">${ic('city')}<b>Go somewhere else</b><small>Change city from here</small></button>`}</div>
     ${free.length ? `<div class="lbl">From your places</div><div class="card list">${free.map(p => `<button class="row" data-assign="${p.id}" data-date="${date}"><span class="dot pl">${ic(itemIcon(p))}</span><span class="grow"><b>${esc(p.title)}</b><small>${esc(cityOnly(p.data.city))}</small></span>${ic('plus')}</button>`).join('')}</div>` : ''}`);
 }
@@ -596,7 +598,7 @@ function calLinks(i) {
   if (i.kind === 'transport' && d.dep_date && d.dep_time) {
     const a = toUTC(d.dep_date, d.dep_time, d.dep_tz), b = d.arr_time ? toUTC(d.arr_date || d.dep_date, d.arr_time, d.arr_tz) : a + 36e5;
     const em = { plane: '✈️', train: '🚆', bus: '🚌', ferry: '⛴️', car: '🚗' }[d.mode] || '✈️';
-    out.push(['The journey', gcal(`${em} ${cityOnly(d.from)} → ${cityOnly(d.to)}${d.number ? ' · ' + d.number : ''}`, a, Math.max(b, a + 30 * 6e4), `${MODES[d.mode] || 'Plane'}${ref}${link}`)]);
+    out.push(['The journey', gcal(`${em} ${cityOnly(d.from)} → ${cityOnly(d.to)}${d.number ? ' · ' + d.number : ''}`, a, Math.max(b, a + 30 * 6e4), `${MODES[d.mode] || 'Plane'}${d.company ? ' · ' + d.company : ''}${ref}${link}`)]);
   }
   if (i.kind === 'stay') {
     if (d.in_date) out.push(['The stay', gcal(`🏨 ${d.name || i.title}`, d.in_date, d.out_date || addDays(d.in_date, 1), `${d.address || cityOnly(d.city) || ''}${d.via ? '\nBooked on ' + (VIA[d.via] || d.via) : ''}${ref}${link}`, true)]);
@@ -650,6 +652,8 @@ document.addEventListener('click', async e => {
   const da = t.closest('[data-addday]'); if (da) { addToDay(da.dataset.addday); return; }
   const dact = t.closest('[data-dayact]');
   if (dact) { const date = dact.dataset.date, k = dact.dataset.dayact; S.editItem = null;
+    if (k === 'transport' || k === 'stay') { const dd = days(trip()).find(x => x.date === date) || {};
+      legSheet(null, k, k === 'transport' ? { dep_date: date, arr_date: date, from: dd.city || '' } : { in_date: date, out_date: addDays(date, 1), city: dd.city || '' }); return; }
     if (k === 'add') actSheet(null, date); if (k === 'daytrip') daytripSheet(date); if (k === 'move') moveSheet(date); if (k === 'place') placeSheet(null, date); return; }
   const as = t.closest('[data-assign]'); if (as) { const i = S.items.find(x => x.id === as.dataset.assign); i.data = { ...i.data, day: as.dataset.date }; closeSheet(); render(); await sb.from('travel_items').update({ data: i.data }).eq('id', i.id); return; }
   const rdt = t.closest('[data-rmdt]'); if (rdt) { const [date, city] = rdt.dataset.rmdt.split('|'), tr = trip(), p = planOf(tr); p.daytrips = p.daytrips.filter(x => !(x.date === date && x.city === city)); await savePlan(tr, p); return; }
@@ -670,6 +674,7 @@ document.addEventListener('click', async e => {
     await sb.from('travel_items').delete().eq('trip_id', id); await sb.from('travel_trips').delete().eq('id', id); });
   if (act === 'back') { S.trip = null; render(); window.scrollTo(0, 0); }
   if (act === 'add-place') { S.editItem = null; placeSheet(null); }
+  if (act === 'add-leg') { S.editItem = null; legSheet(null); }
   if (act === 'save-daytrip') { const city = v('dt-city'); if (!city) { toast('To where?'); return; }
     const dates = $$('#dt-days .chip.on').map(c => c.dataset.v); if (!dates.length) { toast('Pick a day'); return; }
     const tr = trip(), p = planOf(tr); dates.forEach(date => { if (!p.daytrips.some(x => x.date === date && same(x.city, city))) p.daytrips.push({ date, city }); });
