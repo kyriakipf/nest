@@ -15,13 +15,15 @@ const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${p
 const daysTo = s => Math.round((new Date(s + 'T00:00') - new Date(ymd() + 'T00:00')) / 864e5);
 const euro = n => new Intl.NumberFormat('el-GR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(n));
 
-const APPS = [
+const ALL_APPS = [
   { k: 'finance', name: 'Finance', icon: 'wallet', c: 'var(--fin)', tint: 'var(--fin-t)', src: 'finance/index.html' },
   { k: 'pets', name: 'Pets', icon: 'paw', c: 'var(--pet)', tint: 'var(--pet-t)', src: 'pets/index.html' },
   { k: 'groceries', name: 'Groceries', icon: 'cart', c: 'var(--gro)', tint: 'var(--gro-t)', src: 'groceries/index.html' },
   { k: 'travel', name: 'Travel', icon: 'plane', c: 'var(--trv)', tint: 'var(--trv-t)', src: 'travel/index.html' },
   { k: 'workouts', name: 'Workouts', icon: 'dumbbell', c: 'var(--wk)', tint: 'var(--wk-t)', src: 'workouts/index.html' },
+  { k: 'glow', name: 'Glow-up', icon: 'star', c: '#c4506b', tint: 'color-mix(in srgb, #c4506b 18%, transparent)', src: 'glow/index.html', only: ['kyriaki.pf@gmail.com'] },
 ];
+let APPS = ALL_APPS.filter(a => !a.only);
 const app = k => APPS.find(a => a.k === k);
 const isSoon = a => !!a.soon || (!!a.beta && !a.beta.includes(((user && user.email) || '').toLowerCase()));
 let favs; try { favs = JSON.parse(localStorage.getItem('hubFavs')) || ['finance', 'pets']; } catch (e) { favs = ['finance', 'pets']; }
@@ -176,7 +178,8 @@ function drawHome() {
       ${pages.length > 1 ? `<div class="dots">${pages.map((_, k) => `<i class="${k === feedPage ? 'on' : ''}"></i>`).join('')}</div>` : ''}`
     : `<div class="calm"><span class="dot">${ic('leaf')}</span>Nothing needs you right now. Put the kettle on.</div>`;
   const pg = $('#pages'); if (pg && feedPage) pg.scrollLeft = feedPage * pg.clientWidth;
-  const gl = { pets: p.glance, finance: '', groceries: g.glance, travel: tr.glance, workouts: wo.glance };
+  const gl = { pets: p.glance, finance: '', groceries: g.glance, travel: tr.glance, workouts: wo.glance,
+    glow: (appState('glow') && appState('glow').__glow && appState('glow').__glow.glance()) || '' };
   $('#grid').innerHTML = APPS.map(a => isSoon(a)
     ? `<div class="tile soon"><span class="head"><span class="blob">${ic(a.icon)}</span><span class="name">${a.name}</span></span><span class="egg">Hatching soon</span></div>`
     : `<button class="tile" style="--c:${a.c}" data-open="${a.k}"><span class="head"><span class="blob" style="background:${a.c}">${ic(a.icon)}</span><span class="name">${a.name}</span></span>
@@ -325,6 +328,7 @@ function newPassword() {
 }
 function signedIn(u) {
   user = u;
+  APPS = ALL_APPS.filter(a => !a.only || a.only.includes((u.email || '').toLowerCase()));
   $('#s-login').classList.add('hidden'); $('#boot').hidden = true;
   current = 'app-none'; open('home');
   setTimeout(runQuick, 0);
@@ -346,7 +350,7 @@ sb.auth.onAuthStateChange((event, session) => {
   const u = session?.user || null;
   if ((u?.id || null) === (user?.id || null)) return;
   if (u) signedIn(u);
-  else { user = null; dropFrames(); $('#boot').hidden = true; showLogin(); }
+  else { user = null; APPS = ALL_APPS.filter(a => !a.only); dropFrames(); $('#boot').hidden = true; showLogin(); }
 });
 sb.auth.getSession().then(({ data }) => { if (!data.session) { $('#boot').hidden = true; showLogin(); } });
 
@@ -414,5 +418,5 @@ function showUpdate() {
 setInterval(checkVersion, 5 * 60000);
 checkVersion();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__nest = { frames, drawHome, birdContext };
+window.__nest = { frames, drawHome, birdContext, sb };
 })();
