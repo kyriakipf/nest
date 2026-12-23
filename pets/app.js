@@ -245,7 +245,12 @@ function slotState(catId, slot, day = today()) {
 }
 const evCount = (catId, pred, day = today()) => S.events.filter(e => e.cat_id === catId && evDay(e.at) === day && pred(e)).length;
 
-function medActiveOn(m, day) { return m.active && m.start_date <= day && (!m.end_date || m.end_date >= day); }
+const everyOf = m => Math.max(1, Number(m.every_days) || 1);
+const everyText = n => n === 1 ? 'every day' : n === 2 ? 'every other day' : n === 7 ? 'every week' : `every ${n} days`;
+/* Repeats count from the start date: start, start + n, start + 2n… */
+function medActiveOn(m, day) {
+  return m.active && m.start_date <= day && (!m.end_date || m.end_date >= day) && (m.kind === 'as_needed' || diffDays(m.start_date, day) % everyOf(m) === 0);
+}
 function medDoses(catId, day = today()) {
   const out = [];
   S.meds.filter(m => m.cat_id === catId && medActiveOn(m, day)).forEach(m => {
@@ -433,9 +438,10 @@ function catCard(c) {
   }).join('');
   const doses = medDoses(c.id, t);
   const medChips = doses.map(d => {
-    if (d.asNeeded) return `<button class="chip" data-act="med" data-med="${d.m.id}" data-key="now">${ic('pill')} ${esc(d.m.name)}${d.count ? ` <span class="n">${d.count}</span>` : ' +'}</button>`;
+    if (d.asNeeded) return `<button class="chip" data-act="med" data-med="${d.m.id}" data-key="now">${ic('pill')} ${esc(d.m.name)}${d.m.dose ? ` · ${esc(d.m.dose)}` : ''}${d.count ? ` <span class="n">${d.count}</span>` : ' +'}</button>`;
     const when = d.key === 'day' ? '' : ` ${esc(d.key)}`;
-    return `<button class="chip ${d.ev ? 'med-done' : 'med-due'}" data-act="med" data-med="${d.m.id}" data-key="${esc(d.key)}">${ic(d.ev ? 'circle-check' : 'pill')} ${esc(d.m.name)}${when}</button>`;
+    const qty = d.m.dose ? ` · ${esc(d.m.dose)}` : '';
+    return `<button class="chip ${d.ev ? 'med-done' : 'med-due'}" data-act="med" data-med="${d.m.id}" data-key="${esc(d.key)}">${ic(d.ev ? 'circle-check' : 'pill')} ${esc(d.m.name)}${qty}${when}</button>`;
   }).join('');
   const counters = S.counters.filter(k => k.cat_id === c.id).map(k => {
     const n = evCount(c.id, e => e.kind === 'counter' && e.ref_id === k.id, t);
@@ -645,7 +651,8 @@ function catDetail(c) {
   return html;
 }
 function medRow(m) {
-  const kind = m.kind === 'as_needed' ? 'As needed' : m.kind === 'course' ? 'Course' : 'Daily';
+  const every = everyText(everyOf(m));
+  const kind = m.kind === 'as_needed' ? 'As needed' : `${m.kind === 'course' ? 'Course, ' : ''}${m.kind === 'course' ? every : every[0].toUpperCase() + every.slice(1)}`;
   const times = m.times && m.times.length ? m.times.join(', ') : '';
   const range = `${fmtDate(m.start_date, false)}${m.end_date ? ` → ${fmtDate(m.end_date, false)}` : ' → ongoing'}`;
   return `<div class="row" data-act="med-edit" data-id="${m.id}"><div class="r-ico">${ic('pill')}</div><div class="grow"><div class="r-t">${esc(m.name)}${m.dose ? ` · ${esc(m.dose)}` : ''}</div>
@@ -874,18 +881,25 @@ function medSheet(catId, medId) {
     <div class="two"><label class="f"><span>Name</span><input class="inp" id="md-name" value="${esc(m?.name || '')}" placeholder="e.g. Vitamins"></label>
     <label class="f"><span>Dose</span><input class="inp" id="md-dose" value="${esc(m?.dose || '')}" placeholder="e.g. 1 tablet"></label></div>
     <label class="f"><span>Type</span><div class="seg" id="md-kind">
-      <button data-k="daily">Every day</button><button data-k="course">Course</button><button data-k="as_needed">As needed</button></div></label>
+      <button data-k="daily">Regular</button><button data-k="course">Course</button><button data-k="as_needed">As needed</button></div></label>
     <div class="muted small" id="md-help" style="font-weight:700;margin:-2px 2px 6px"></div>
+    <div id="md-every-f"><label class="f"><span>Repeat</span></label>
+    <div class="chips" id="md-every-q"><button class="chip" data-n="1">Every day</button><button class="chip" data-n="2">Every other day</button><button class="chip" data-n="3">Every 3 days</button><button class="chip" data-n="7">Weekly</button></div>
+    <label class="f"><span>Or every how many days</span><input class="inp" type="number" inputmode="numeric" min="1" max="365" id="md-every" value="${m ? everyOf(m) : 1}"></label></div>
     <label class="f" id="md-times-f"><span>Times (optional, e.g. 08:00, 20:00)</span><input class="inp" id="md-times" value="${esc((m?.times || []).join(', '))}" placeholder="leave empty for once a day, any time"></label>
     <div class="two"><label class="f"><span>Start</span><input class="inp" type="date" id="md-start" value="${esc(m?.start_date || today())}"></label>
     <label class="f"><span>End (optional)</span><input class="inp" type="date" id="md-end" value="${esc(m?.end_date || '')}"></label></div>
     <div class="chips" id="md-quick"><button class="chip" data-d="5">5 days</button><button class="chip" data-d="7">1 week</button><button class="chip" data-d="14">2 weeks</button><button class="chip" data-m="1">1 month</button><button class="chip" data-m="6">6 months</button></div>
     <label class="f"><span>Notes</span><textarea class="inp" id="md-notes" placeholder="with food, prescribed by…">${esc(m?.notes || '')}</textarea></label>
-    ${m && m.kind !== 'as_needed' && m.active ? `<button class="btn cal full" id="md-cal" style="margin-top:6px">${ic('calendar-plus')} Daily reminder in calendar</button>` : ''}
+    ${m && m.kind !== 'as_needed' && m.active ? `<button class="btn cal full" id="md-cal" style="margin-top:6px">${ic('calendar-plus')} Reminder in calendar</button>` : ''}
     <div class="btn-row">${m ? `<button class="btn danger" id="md-del">Delete</button>${m.active ? `<button class="btn soft" id="md-stop">Stop</button>` : ''}` : ''}<button class="btn" id="md-save">Save</button></div>`,
   sh => {
-    const help = { daily: 'Every day — leave End empty if ongoing.', course: 'For a set number of days, at set times.', as_needed: 'Log it only when you give it.' };
-    const setKind = k => { kind = k; sh.querySelectorAll('#md-kind button').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); $('#md-help', sh).textContent = help[k]; $('#md-times-f', sh).hidden = k === 'as_needed'; };
+    const help = { daily: 'Ongoing — leave End empty if there is no end.', course: 'For a set number of days, at set times.', as_needed: 'Log it only when you give it.' };
+    const setKind = k => { kind = k; sh.querySelectorAll('#md-kind button').forEach(b => b.classList.toggle('sel', b.dataset.k === k)); $('#md-help', sh).textContent = help[k]; $('#md-times-f', sh).hidden = $('#md-every-f', sh).hidden = k === 'as_needed'; };
+    const every = $('#md-every', sh);
+    const markEvery = () => sh.querySelectorAll('#md-every-q .chip').forEach(b => b.classList.toggle('sel', b.dataset.n === every.value));
+    every.oninput = markEvery; markEvery();
+    sh.querySelectorAll('#md-every-q .chip').forEach(b => b.onclick = e => { e.preventDefault(); every.value = b.dataset.n; markEvery(); });
     sh.querySelectorAll('#md-kind button').forEach(b => b.onclick = e => { e.preventDefault(); setKind(b.dataset.k); });
     setKind(kind);
     sh.querySelectorAll('#md-quick .chip').forEach(b => b.onclick = () => {
@@ -897,7 +911,8 @@ function medSheet(catId, medId) {
       if (!name) { toast('Give the medication a name'); return; }
       const times = kind === 'as_needed' ? [] : $('#md-times', sh).value.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean).map(x => {
         const mm = x.match(/^(\d{1,2})[:.]?(\d{2})?$/); return mm ? `${pad(Math.min(23, +mm[1]))}:${mm[2] || '00'}` : null; }).filter(Boolean);
-      const row = { cat_id: catId, name, dose: $('#md-dose', sh).value.trim() || null, kind, times: [...new Set(times)],
+      const every_days = kind === 'as_needed' ? 1 : Math.min(365, Math.max(1, Math.round(Number(every.value)) || 1));
+      const row = { every_days, cat_id: catId, name, dose: $('#md-dose', sh).value.trim() || null, kind, times: [...new Set(times)],
         start_date: $('#md-start', sh).value || today(), end_date: $('#md-end', sh).value || null, notes: $('#md-notes', sh).value.trim() || null };
       if (row.end_date && row.end_date < row.start_date) { toast('End date is before the start'); return; }
       const saved = m ? await update('meds', m.id, { ...row, active: row.end_date && row.end_date < today() ? m.active : true }) : await insert('meds', row);
@@ -914,12 +929,14 @@ function medSheet(catId, medId) {
 }
 function medCalUrl(m, time) {
   const c = cat(m.cat_id);
-  const start = m.start_date > today() ? m.start_date : today();
+  const n = everyOf(m);
+  let start = m.start_date > today() ? m.start_date : today();
+  start = addDays(start, (n - diffDays(m.start_date, start) % n) % n); // next day it is due
   const [h, mi] = time.split(':').map(Number);
   const st = `${start.replaceAll('-', '')}T${pad(h)}${pad(mi)}00`;
   const endMin = h * 60 + mi + 15;
   const en = `${start.replaceAll('-', '')}T${pad(Math.min(23, Math.floor(endMin / 60)))}${pad(endMin >= 24 * 60 ? 59 : endMin % 60)}00`;
-  const rule = `RRULE:FREQ=DAILY${m.end_date ? `;UNTIL=${m.end_date.replaceAll('-', '')}T235959Z` : ''}`;
+  const rule = `RRULE:FREQ=DAILY${n > 1 ? `;INTERVAL=${n}` : ''}${m.end_date ? `;UNTIL=${m.end_date.replaceAll('-', '')}T235959Z` : ''}`;
   const details = `${m.name}${m.dose ? ` – ${m.dose}` : ''} for ${c?.name}${m.notes ? '\n' + m.notes : ''}\nTick it off in Cat Tracker when given.`;
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`💊 ${c?.name} – ${m.name}`)}&dates=${st}/${en}&ctz=Europe/Athens&recur=${encodeURIComponent(rule)}&details=${encodeURIComponent(details)}`;
 }
@@ -928,10 +945,10 @@ function medCalSheet(medId, justSaved) {
   const c = cat(m.cat_id), times = m.times && m.times.length ? [...m.times].sort() : null;
   const until = m.end_date ? `until ${fmtDate(m.end_date)}` : 'with no end date';
   openSheet(`<h2>Reminder for ${esc(m.name)}</h2>
-    <div class="sheet-sub">${justSaved ? 'Saved · ' : ''}${esc(c?.name)} · every day ${esc(until)}</div>
-    ${times ? times.map(t => `<a class="btn cal full" style="margin-top:8px" href="${esc(medCalUrl(m, t))}" target="_blank" rel="noopener">${ic('calendar-plus')} Add daily ${esc(t)} reminder</a>`).join('')
+    <div class="sheet-sub">${justSaved ? 'Saved · ' : ''}${esc(c?.name)} · ${everyText(everyOf(m))} ${esc(until)}</div>
+    ${times ? times.map(t => `<a class="btn cal full" style="margin-top:8px" href="${esc(medCalUrl(m, t))}" target="_blank" rel="noopener">${ic('calendar-plus')} Add ${esc(t)} reminder</a>`).join('')
       : `<label class="f"><span>Remind at</span><input class="inp" type="time" id="mc-time" value="20:00"></label>
-         <a class="btn cal full" id="mc-link" href="${esc(medCalUrl(m, '20:00'))}" target="_blank" rel="noopener">${ic('calendar-plus')} Add daily reminder</a>`}
+         <a class="btn cal full" id="mc-link" href="${esc(medCalUrl(m, '20:00'))}" target="_blank" rel="noopener">${ic('calendar-plus')} Add reminder</a>`}
     <div class="btn-row"><button class="btn soft" data-act="close">${justSaved ? 'Skip' : 'Done'}</button></div>`,
   sh => {
     const ti = $('#mc-time', sh);
@@ -1186,7 +1203,7 @@ async function exportAll() {
       Food: all.diets.map(d => ({ Cat: cn(d.cat_id), From: d.from_date, ...Object.fromEntries(SLOTS.map(sl => [sl.name, slotText(d, sl.k)])), 'Total g a day': dietTotal(d) })),
       Meals: all.meals.sort((a, b) => a.day.localeCompare(b.day)).map(m => ({ Cat: cn(m.cat_id), Day: m.day, Meal: SLOT[m.slot].name, Ate: AMT[m.amount].t, 'Served g': m.served_g == null ? '' : Number(m.served_g), Food: m.food, Time: when(m.at), By: whoOf(m) })),
       Health: all.health.map(r => ({ Cat: cn(r.cat_id), Type: HKIND[r.kind].one, Name: r.title, Date: r.on_date, 'Next due': r.next_due, Notes: r.notes })),
-      Medications: all.meds.map(m => ({ Cat: cn(m.cat_id), Name: m.name, Dose: m.dose, Type: m.kind, Times: (m.times || []).join(', '), Start: m.start_date, End: m.end_date, Active: m.active, Notes: m.notes })),
+      Medications: all.meds.map(m => ({ Cat: cn(m.cat_id), Name: m.name, Dose: m.dose, Type: m.kind, 'Every (days)': everyOf(m), Times: (m.times || []).join(', '), Start: m.start_date, End: m.end_date, Active: m.active, Notes: m.notes })),
     };
     const evs = all.events.sort((a, b) => a.at.localeCompare(b.at));
     const evRow = e => ({ Cat: cn(e.cat_id), Time: when(e.at), What: e.label || '', Note: e.note || '', By: whoOf(e) });

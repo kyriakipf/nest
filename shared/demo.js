@@ -126,7 +126,7 @@ const defaults = {
   meals: { at: nowIso, by_email: () => DEMO_EMAIL },
   counters: { emoji: '⭐', sort: 0, created_at: nowIso },
   events: { at: nowIso, by_email: () => DEMO_EMAIL, label: null, note: null, value: null, ref_id: null },
-  meds: { times: () => [], active: true, kind: 'daily', start_date: () => ds(new Date()), end_date: null, created_at: nowIso },
+  meds: { times: () => [], every_days: 1, active: true, kind: 'daily', start_date: () => ds(new Date()), end_date: null, created_at: nowIso },
   health: { created_at: nowIso, next_due: null, notes: null, repeat_months: null, done_at: null, appt_time: null },
 };
 const withDef = (t, r) => { const o = { id: uuid(), ...r }; for (const [k, v] of Object.entries(defaults[t] || {})) if (o[k] === undefined) o[k] = typeof v === 'function' ? v() : v; return o; };

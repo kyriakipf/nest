@@ -48,7 +48,8 @@ function petsInfo() {
     if (hm >= time) items.push({ app: 'pets', urgent: true, icon: 'paw', t: `${label} meal is due`, s: `${names(missing)} · ${time}` });
     else if (!next) next = `${label} meal at ${time}`;
   });
-  D.meds.filter(m => m.active && m.kind !== 'as_needed' && m.start_date <= t && (!m.end_date || m.end_date >= t)).forEach(m => {
+  D.meds.filter(m => m.active && m.kind !== 'as_needed' && m.start_date <= t && (!m.end_date || m.end_date >= t) &&
+    Math.round((Date.parse(t) - Date.parse(m.start_date)) / 864e5) % (Number(m.every_days) || 1) === 0).forEach(m => {
     (m.times && m.times.length ? m.times : ['day']).forEach(k => {
       if (k !== 'day' && k > hm) return;
       const given = D.events.some(e => e.kind === 'med_given' && e.ref_id === m.id && e.label === k && ymd(new Date(e.at)) === t);
